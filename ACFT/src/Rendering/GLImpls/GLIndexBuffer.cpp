@@ -3,6 +3,8 @@ module;
 #include <glew.h>
 #include <glfw3.h>
 
+#include <utility>
+
 module Renderer:GLIndexBuffer;
 
 import Log;
@@ -18,9 +20,47 @@ namespace GLImplementations
 		GLCall(glGenBuffers(1, &m_BufferID));
 	}
 
+	IndexBuffer::IndexBuffer(IndexBuffer&& other) noexcept
+		: m_BufferID(std::exchange(other.m_BufferID, 0))
+		, m_Count(other.m_Count)
+		, m_Size(other.m_Size)
+		, m_Dynamic(other.m_Dynamic)
+	{
+		other.m_Count = 0;
+		other.m_Size = 0;
+		other.m_Dynamic = false;
+	}
+
+	IndexBuffer& IndexBuffer::operator=(IndexBuffer&& other) noexcept
+	{
+		if (this != &other)
+		{
+			if (m_BufferID != 0)
+			{
+				GLCall(glDeleteBuffers(1, &m_BufferID));
+				m_BufferID = 0;
+			}
+
+			m_BufferID = std::exchange(other.m_BufferID, 0);
+			m_Count = other.m_Count;
+			m_Size = other.m_Size;
+			m_Dynamic = other.m_Dynamic;
+
+			other.m_Count = 0;
+			other.m_Size = 0;
+			other.m_Dynamic = false;
+		}
+
+		return *this;
+	}
+
 	IndexBuffer::~IndexBuffer()
 	{
-		GLCall(glDeleteBuffers(1, &m_BufferID));
+		if (m_BufferID != 0)
+		{
+			GLCall(glDeleteBuffers(1, &m_BufferID));
+			m_BufferID = 0;
+		}
 	}
 
 	void IndexBuffer::Bind() const

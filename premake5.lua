@@ -43,6 +43,13 @@ project "ACFT"
     "%{prj.name}/src/**.h"
   }
 
+  -- Frozen for this pass (see docs/reviews/2026-12-19-decisions.md).
+  -- Keep the sources in place, but do not compile UI or Maths into ACFT.
+  removefiles {
+    "%{prj.name}/src/UI/**",
+    "%{prj.name}/src/Maths/**"
+  }
+
   targetdir ("bin/" .. outputdir .. "/%{prj.name}")
   objdir ("bin-int/" .. outputdir .. "/%{prj.name}")
 

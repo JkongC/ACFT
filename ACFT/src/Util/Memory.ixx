@@ -2,6 +2,11 @@ export module Memory;
 
 export import <memory>;
 
+import <atomic>;
+import <compare>;
+import <functional>;
+import <utility>;
+
 import TemplateHelper.Type;
 using namespace TemplateHelper::Type;
 
@@ -122,7 +127,9 @@ public:
 
 	friend std::strong_ordering operator<=>(const Scope<T>& lhs, std::nullptr_t) noexcept
 	{
-		return lhs.m_Obj <=> nullptr;
+		// MSVC rejects the built-in `pointer <=> nullptr`; compare against a
+		// typed null pointer instead (same ordering, valid built-in operator).
+		return lhs.m_Obj <=> static_cast<T*>(nullptr);
 	}
 
 	Scope() noexcept : m_Obj(nullptr) {}
@@ -146,14 +153,15 @@ public:
 	Scope<T>& operator=(const Scope<T>&) = delete;
 	Scope<T>& operator=(std::nullptr_t) noexcept
 	{
-		m_Obj = nullptr;
+		reset(nullptr);
 		return *this;
 	}
 
 	Scope<T>& operator=(Scope<T>&& other) noexcept
 	{
-		m_Obj = other.m_Obj;
-		other.m_Obj = nullptr;
+		if (this != &other)
+			reset(other.release());
+
 		return *this;
 	}
 
@@ -166,6 +174,11 @@ public:
 
 	void reset(T* ptr) noexcept
 	{
+		// reset(get()) is treated as a no-op instead of freeing the object and
+		// keeping a dangling pointer.
+		if (ptr == m_Obj)
+			return;
+
 		FreeObj();
 		m_Obj = ptr;
 	}
@@ -215,7 +228,7 @@ private:
 	T* m_Obj;
 };
 
-export template<typename T>
+template<typename T>
 struct std::hash<Scope<T>>
 {
 	using is_transparent = int;
@@ -238,18 +251,43 @@ struct _Ctrl_Base
 	std::atomic<long> refs;
 	std::atomic<long> weak_refs;
 
-	_Ctrl_Base() : refs(1), weak_refs(1) {}
+	// refs = number of owning Ref objects.
+	// weak_refs = number of live View objects + 1 implicit token owned by the
+	// strong references while refs > 0. The last Decref drops that token, so
+	// the control block dies when both the object and every View are gone.
+	_Ctrl_Base() noexcept : refs(1), weak_refs(1) {}
 	virtual ~_Ctrl_Base() = default;
+
+	_Ctrl_Base(const _Ctrl_Base&) = delete;
+	_Ctrl_Base& operator=(const _Ctrl_Base&) = delete;
 
 	virtual void DestroyObject() = 0;
 	virtual void DeleteThis() = 0;
 
-	void Incref()
+	void Incref() noexcept
 	{
 		refs.fetch_add(1, std::memory_order_relaxed);
 	}
 
-	void Decref()
+	// Atomically increments the strong count only while it is non-zero.
+	// View::lock() uses this so that checking liveness and acquiring a strong
+	// reference are a single operation; it can never resurrect an object whose
+	// strong count has already reached zero.
+	bool TryIncref() noexcept
+	{
+		long count = refs.load(std::memory_order_relaxed);
+		while (count != 0)
+		{
+			if (refs.compare_exchange_weak(count, count + 1,
+				std::memory_order_acq_rel, std::memory_order_relaxed))
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+
+	void Decref() noexcept
 	{
 		if (refs.fetch_sub(1, std::memory_order_acq_rel) == 1)
 		{
@@ -258,12 +296,12 @@ struct _Ctrl_Base
 		}
 	}
 
-	void Incweak()
+	void Incweak() noexcept
 	{
-		weak_refs.fetch_add(1, std::memory_order_release);
+		weak_refs.fetch_add(1, std::memory_order_relaxed);
 	}
 
-	void Decweak()
+	void Decweak() noexcept
 	{
 		if (weak_refs.fetch_sub(1, std::memory_order_acq_rel) == 1)
 		{
@@ -324,7 +362,11 @@ struct _Ctrl : public _Ctrl_Base
 		}
 		else
 		{
-			alloc->deallocate(reinterpret_cast<Alloc::value_type*>(this), 1);
+			// Read the allocator into a local before the block is released;
+			// after deallocate this object no longer exists.
+			Alloc* owning_alloc = alloc;
+			alloc = nullptr;
+			owning_alloc->deallocate(reinterpret_cast<Alloc::value_type*>(this), 1);
 		}
 	}
 };
@@ -337,9 +379,24 @@ struct _Ctrl_Owning_Allocator : public _Ctrl_Base
 	Alloc* alloc;
 	Del* del;
 
-	_Ctrl_Owning_Allocator(T* ptr) : obj(ptr), alloc(nullptr), del(nullptr) {}
-	_Ctrl_Owning_Allocator(T* ptr, const Alloc& allocator, Del* deleter = nullptr) : obj(ptr), alloc(new Alloc(allocator)), del(deleter) {}
-	_Ctrl_Owning_Allocator(T* ptr, Alloc&& allocator, Del* deleter = nullptr) : obj(ptr), alloc(new Alloc(std::move(allocator))), del(deleter) {}
+	_Ctrl_Owning_Allocator(T* ptr) : obj(ptr), alloc(nullptr), del(nullptr)
+	{
+		if constexpr (std::is_same_v<Del, DefaultDeleter<T>>)
+			del = &default_deleter_v<T>;
+	}
+	_Ctrl_Owning_Allocator(T* ptr, const Alloc& allocator, Del* deleter = nullptr) : obj(ptr), alloc(new Alloc(allocator)), del(deleter)
+	{
+		// Same rule as _Ctrl: the default deleter only ends the object's
+		// lifetime. The object is constructed inline in the allocated block, so
+		// `delete obj` here would be a delete of an interior pointer.
+		if constexpr (std::is_same_v<Del, DefaultDeleter<T>>)
+			del = &default_deleter_v<T>;
+	}
+	_Ctrl_Owning_Allocator(T* ptr, Alloc&& allocator, Del* deleter = nullptr) : obj(ptr), alloc(new Alloc(std::move(allocator))), del(deleter)
+	{
+		if constexpr (std::is_same_v<Del, DefaultDeleter<T>>)
+			del = &default_deleter_v<T>;
+	}
 
 	virtual ~_Ctrl_Owning_Allocator() override
 	{
@@ -363,8 +420,12 @@ struct _Ctrl_Owning_Allocator : public _Ctrl_Base
 	{
 		if (alloc != nullptr)
 		{
-			alloc->deallocate(reinterpret_cast<Alloc::value_type*>(this), 1);
-			delete alloc;
+			// The block contains this object; copy the allocator pointer out
+			// before deallocate ends the block's lifetime.
+			Alloc* owning_alloc = alloc;
+			alloc = nullptr;
+			owning_alloc->deallocate(reinterpret_cast<Alloc::value_type*>(this), 1);
+			delete owning_alloc;
 		}
 		else
 		{
@@ -425,12 +486,16 @@ inline Ref<U> AllocateMakeRef(Alloc&& allocator, Args&&... args) noexcept
 	ret.m_Ctrl = block_ptr;
 	ret.m_Obj = obj_ptr;
 
+	std::construct_at(obj_ptr, std::forward<Args>(args)...);
+
+	// The base object must be fully constructed before m_View is written.
+	// Writing it earlier was undefined behaviour, and EnableRefFromThis's own
+	// default constructor would reset it anyway. RefFromThis()/ViewFromThis()
+	// become usable once T's constructor has returned (not from inside it).
 	if constexpr (_Can_Enable_Ref_From_This_v<U>)
 	{
-		static_cast<U::_Erft_Type*>(obj_ptr)->m_View = View<U>{ret};
+		static_cast<typename U::_Erft_Type*>(obj_ptr)->m_View = View<U>{ret};
 	}
-
-	std::construct_at(obj_ptr, std::forward<Args>(args)...);
 	
 	return ret;
 }
@@ -460,12 +525,13 @@ inline Ref<U> AllocateMakeRef(Alloc&& allocator, Del& deleter, Args&&... args) n
 	ret.m_Ctrl = block_ptr;
 	ret.m_Obj = obj_ptr;
 
+	std::construct_at(obj_ptr, std::forward<Args>(args)...);
+
+	// See the overload above: install the self-View only after construction.
 	if constexpr (_Can_Enable_Ref_From_This_v<U>)
 	{
-		static_cast<U::_Erft_Type*>(obj_ptr)->m_View = View<U>{ ret };
+		static_cast<typename U::_Erft_Type*>(obj_ptr)->m_View = View<U>{ ret };
 	}
-
-	std::construct_at(obj_ptr, std::forward<Args>(args)...);
 
 	return ret;
 }
@@ -508,7 +574,8 @@ public:
 
 	friend std::strong_ordering operator<=>(const Ref<T>& lhs, std::nullptr_t) noexcept
 	{
-		return lhs.m_Obj <=> nullptr;
+		// See Scope: compare with a typed null pointer, not nullptr directly.
+		return lhs.m_Obj <=> static_cast<T*>(nullptr);
 	}
 
 	template<typename U>
@@ -539,16 +606,31 @@ public:
 	friend Ref<U> MakeRef(Del& deleter, Args&&... args);
 
 public:
-	Ref() noexcept : Ref(nullptr) {}
+	Ref() noexcept : m_Obj(nullptr), m_Ctrl(nullptr) {}
 	Ref(std::nullptr_t) noexcept : m_Obj(nullptr), m_Ctrl(nullptr) {}
+
+	// A null raw pointer produces an empty Ref: no control block is allocated
+	// (so nothing can ever try to delete nullptr or hold a dead control block).
 	explicit Ref(T* ptr) noexcept
-		: m_Obj(ptr), m_Ctrl(new _Ctrl_Small(ptr))
-	{ }
+		: m_Obj(nullptr), m_Ctrl(nullptr)
+	{
+		if (ptr != nullptr)
+		{
+			m_Ctrl = new _Ctrl_Small<T>(ptr);
+			m_Obj = ptr;
+		}
+	}
 
 	template<Deleter Del>
 	explicit Ref(T* ptr, Del& deleter)
-		: m_Obj(ptr), m_Ctrl(new _Ctrl(ptr, nullptr, &deleter))
-	{ }
+		: m_Obj(nullptr), m_Ctrl(nullptr)
+	{
+		if (ptr != nullptr)
+		{
+			m_Ctrl = new _Ctrl<T, DefaultAllocator<T>, Del>(ptr, nullptr, &deleter);
+			m_Obj = ptr;
+		}
+	}
 
 	Ref(const Ref<T>& other) noexcept
 		: m_Obj(other.m_Obj), m_Ctrl(other.m_Ctrl)
@@ -582,11 +664,18 @@ public:
 		other.m_Ctrl = nullptr;
 	}
 
-	Ref(const View<T>& view)
-		: m_Obj(reinterpret_cast<T*>(view.m_Obj)), m_Ctrl(view.m_Ctrl)
+	// Taking a strong reference from a View is an atomic "lock": if the strong
+	// count has already reached zero (object destroyed, control block possibly
+	// kept alive by other Views) the result is an empty Ref. The count is never
+	// incremented from zero, so an expired View cannot resurrect its object.
+	Ref(const View<T>& view) noexcept
+		: m_Obj(nullptr), m_Ctrl(nullptr)
 	{
-		if (m_Ctrl != nullptr)
-			m_Ctrl->Incref();
+		if (view.m_Ctrl != nullptr && view.m_Ctrl->TryIncref())
+		{
+			m_Obj = static_cast<T*>(view.m_Obj);
+			m_Ctrl = view.m_Ctrl;
+		}
 	}
 
 	Ref(Scope<T>&& scope)
@@ -595,35 +684,69 @@ public:
 
 	Ref<T>& operator=(const Ref<T>& other) noexcept
 	{
-		m_Obj = other.m_Obj;
-		m_Ctrl = other.m_Ctrl;
-		m_Ctrl->Incref();
+		if (this != &other)
+		{
+			// Take the new reference first; temp's destructor then releases the
+			// old block. Self-assignment is a no-op and is safe even without
+			// this branch (the copy would balance the later release).
+			Ref<T> temp(other);
+			swap(temp);
+		}
 
+		return *this;
+	}
+
+	template<typename U>
+		requires std::convertible_to<U*, T*>
+	Ref<T>& operator=(const Ref<U>& other) noexcept
+	{
+		Ref<T> temp(other);
+		swap(temp);
 		return *this;
 	}
 
 	Ref<T>& operator=(Ref<T>&& other) noexcept
 	{
-		m_Obj = other.m_Obj;
-		m_Ctrl = other.m_Ctrl;
-		other.m_Obj = nullptr;
-		other.m_Ctrl = nullptr;
+		if (this != &other)
+		{
+			Ref<T> temp(std::move(other));
+			swap(temp);
+		}
 
+		return *this;
+	}
+
+	template<typename U>
+		requires std::convertible_to<U*, T*>
+	Ref<T>& operator=(Ref<U>&& other) noexcept
+	{
+		Ref<T> temp(std::move(other));
+		swap(temp);
+		return *this;
+	}
+
+	// Equivalent to assigning view.lock(): an expired View clears this Ref.
+	Ref<T>& operator=(const View<T>& view) noexcept
+	{
+		Ref<T> temp(view);
+		swap(temp);
 		return *this;
 	}
 
 	Ref<T>& operator=(std::nullptr_t) noexcept
 	{
-		m_Obj = nullptr;
-		m_Ctrl->Decref();
-		m_Ctrl = nullptr;
-
+		reset();
 		return *this;
 	}
 
 	T* get() const noexcept
 	{
 		return m_Obj;
+	}
+
+	long use_count() const noexcept
+	{
+		return (m_Ctrl != nullptr) ? m_Ctrl->refs.load(std::memory_order_acquire) : 0;
 	}
 
 	template<typename U = std::enable_if_t<!std::is_void_v<T>>>
@@ -639,16 +762,19 @@ public:
 
 	void reset() noexcept
 	{
-		Ref<T> temp = Ref<T>();
+		Ref<T> temp{};
 		swap(temp);
 	}
 
+	// Replaces the owned object. nullptr releases the old object and leaves
+	// this Ref empty; passing the pointer already owned by this Ref is a no-op.
 	void reset(T* ptr) noexcept
 	{
-		m_Ctrl->Decref();
-		m_Obj = ptr;
-		if (ptr != nullptr)
-			m_Ctrl = new _Ctrl_Small<T>();
+		if (ptr == m_Obj)
+			return;
+
+		Ref<T> temp(ptr);
+		swap(temp);
 	}
 
 	void swap(Ref<T>& other) noexcept
@@ -666,9 +792,6 @@ public:
 	{
 		if (m_Ctrl != nullptr)
 			m_Ctrl->Decref();
-
-		m_Obj = nullptr;
-		m_Ctrl = nullptr;
 	}
 
 private:
@@ -676,7 +799,7 @@ private:
 	_Ctrl_Base* m_Ctrl;
 };
 
-export template<typename T>
+template<typename T>
 struct std::hash<Ref<T>>
 {
 	using is_transparent = int;
@@ -687,12 +810,12 @@ struct std::hash<Ref<T>>
 	}
 };
 
-export template<>
+template<>
 struct std::hash<Ref<void>>
 {
 	size_t operator()(const Ref<void>& ref) const noexcept
 	{
-		return std::hash<std::nullptr_t>{}(nullptr);
+		return std::hash<void*>{}(ref.get());
 	}
 };
 
@@ -713,25 +836,43 @@ public:
 		return lhs.m_Obj == rhs.m_Obj;
 	}
 
-	friend bool operator<=>(const View<T>& lhs, const View<T>& rhs) noexcept
+	friend std::strong_ordering operator<=>(const View<T>& lhs, const View<T>& rhs) noexcept
 	{
 		return lhs.m_Obj <=> rhs.m_Obj;
 	}
 
-	View()
+	friend bool operator==(const View<T>& lhs, std::nullptr_t) noexcept
+	{
+		return lhs.m_Obj == nullptr;
+	}
+
+	friend std::strong_ordering operator<=>(const View<T>& lhs, std::nullptr_t) noexcept
+	{
+		// See Scope: compare with a typed null pointer, not nullptr directly.
+		return lhs.m_Obj <=> static_cast<void*>(nullptr);
+	}
+
+	View() noexcept
 		: m_Ctrl(nullptr), m_Obj(nullptr)
 	{ }
 
+	View(std::nullptr_t) noexcept
+		: m_Ctrl(nullptr), m_Obj(nullptr)
+	{ }
+
+	// A View never owns the object; creating or copying one only increments the
+	// weak count. The control block stays alive until every View is gone, even
+	// after the object itself has been destroyed (refs == 0).
 	template<typename U>
-	View(const Ref<U>& ref)
+		requires std::convertible_to<U*, T*>
+	View(const Ref<U>& ref) noexcept
 		: m_Ctrl(ref.m_Ctrl), m_Obj(static_cast<void*>(ref.m_Obj))
 	{
 		if (m_Ctrl != nullptr)
 			m_Ctrl->Incweak();
 	}
 
-	template<typename U>
-	View(const View<U>& other)
+	View(const View<T>& other) noexcept
 		: m_Ctrl(other.m_Ctrl), m_Obj(other.m_Obj)
 	{
 		if (m_Ctrl != nullptr)
@@ -739,45 +880,116 @@ public:
 	}
 
 	template<typename U>
-	View(View<U>&& other)
+		requires std::convertible_to<U*, T*>
+	View(const View<U>& other) noexcept
+		: m_Ctrl(other.m_Ctrl), m_Obj(other.m_Obj)
+	{
+		if (m_Ctrl != nullptr)
+			m_Ctrl->Incweak();
+	}
+
+	View(View<T>&& other) noexcept
 		: m_Ctrl(other.m_Ctrl), m_Obj(other.m_Obj)
 	{
 		other.m_Ctrl = nullptr;
 		other.m_Obj = nullptr;
 	}
 
-	View<T>& operator=(const Ref<value_type>& ref)
+	template<typename U>
+		requires std::convertible_to<U*, T*>
+	View(View<U>&& other) noexcept
+		: m_Ctrl(other.m_Ctrl), m_Obj(other.m_Obj)
 	{
-		m_Ctrl = ref.m_Ctrl;
-		m_Obj = ref.m_Obj;
-		if (m_Ctrl != nullptr)
-			m_Ctrl->Incweak();
+		other.m_Ctrl = nullptr;
+		other.m_Obj = nullptr;
+	}
+
+	// Assignments acquire the new weak reference before releasing the old one
+	// (copy-and-swap), so self-assignment and aliasing the same control block
+	// are safe.
+	View<T>& operator=(const View<T>& other) noexcept
+	{
+		if (this != &other)
+		{
+			View<T> temp(other);
+			swap(temp);
+		}
 
 		return *this;
 	}
 
 	template<typename U>
-	View<T>& operator=(const View<U>& other)
+		requires std::convertible_to<U*, T*>
+	View<T>& operator=(const View<U>& other) noexcept
 	{
-		m_Ctrl = other.m_Ctrl;
-		m_Obj = other.m_Obj;
-		if (m_Ctrl != nullptr)
-			m_Ctrl->Incweak();
+		View<T> temp(other);
+		swap(temp);
+		return *this;
+	}
 
+	View<T>& operator=(View<T>&& other) noexcept
+	{
+		if (this != &other)
+		{
+			View<T> temp(std::move(other));
+			swap(temp);
+		}
+
+		return *this;
+	}
+
+	template<typename U>
+		requires std::convertible_to<U*, T*>
+	View<T>& operator=(View<U>&& other) noexcept
+	{
+		View<T> temp(std::move(other));
+		swap(temp);
+		return *this;
+	}
+
+	View<T>& operator=(const Ref<value_type>& ref) noexcept
+	{
+		View<T> temp(ref);
+		swap(temp);
+		return *this;
+	}
+
+	template<typename U>
+		requires std::convertible_to<U*, T*>
+	View<T>& operator=(const Ref<U>& ref) noexcept
+	{
+		View<T> temp(ref);
+		swap(temp);
+		return *this;
+	}
+
+	View<T>& operator=(std::nullptr_t) noexcept
+	{
+		reset();
 		return *this;
 	}
 
 	void reset() noexcept
 	{
-		m_Ctrl->Decweak();
-		m_Obj = nullptr;
-		m_Ctrl = nullptr;
+		if (m_Ctrl != nullptr)
+		{
+			// Clear first: Decweak may delete the control block.
+			_Ctrl_Base* ctrl = m_Ctrl;
+			m_Ctrl = nullptr;
+			m_Obj = nullptr;
+			ctrl->Decweak();
+		}
 	}
 
 	void swap(View<T>& other) noexcept
 	{
 		std::swap(m_Obj, other.m_Obj);
 		std::swap(m_Ctrl, other.m_Ctrl);
+	}
+
+	T* get() const noexcept
+	{
+		return static_cast<T*>(m_Obj);
 	}
 
 	long use_count() const noexcept
@@ -793,20 +1005,19 @@ public:
 		return use_count() == 0;
 	}
 
+	// Thread-safe lock: liveness check and strong increment are one atomic
+	// compare-exchange loop in the control block (see _Ctrl_Base::TryIncref).
+	// If the last strong reference is dropped concurrently, the result is an
+	// empty Ref. It never increments a zero count and never revives the object.
 	Ref<value_type> lock() const noexcept
 	{
-		using ref_t = Ref<value_type>;
-		ref_t ref{};
-		return expired() ? ref_t{} : ref_t{ *this };
+		return Ref<value_type>{*this};
 	}
 
 	~View()
 	{
 		if (m_Ctrl != nullptr)
 			m_Ctrl->Decweak();
-
-		m_Ctrl = nullptr;
-		m_Obj = nullptr;
 	}
 
 private:
@@ -814,27 +1025,26 @@ private:
 	void* m_Obj;
 };
 
-export template<typename T>
+template<typename T>
 struct std::hash<View<T>>
 {
 	size_t operator()(const View<T>& view) const noexcept
 	{
-		using value_t = View<T>::value_type;
-		return std::hash<value_t*>{}(view.lock().get());
+		return std::hash<typename View<T>::value_type*>{}(view.get());
 	}
 };
 
-export template<>
+template<>
 struct std::hash<View<void>>
 {
 	size_t operator()(const View<void>& view) const noexcept
 	{
-		return std::hash<std::nullptr_t>{}(nullptr);
+		return std::hash<void*>{}(view.get());
 	}
 };
 
-export template<typename T, Allocator Alloc>
-View<T> MakeView(Ref<T>&& ref)
+export template<typename T>
+View<T> MakeView(const Ref<T>& ref) noexcept
 {
 	return View<T>{ref};
 }
@@ -859,11 +1069,7 @@ public:
 protected:
 	Ref<T> RefFromThis() const
 	{
-		if (m_View.use_count() == 0)
-		{
-			return Ref<T>{};
-		}
-
+		// Safe lock: empty if the object is already gone or not installed yet.
 		return Ref<T>{m_View};
 	}
 

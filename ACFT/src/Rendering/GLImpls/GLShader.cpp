@@ -5,6 +5,7 @@ module;
 #include <malloc.h>
 #include <sstream>
 #include <fstream>
+#include <utility>
 
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
@@ -30,6 +31,42 @@ namespace GLImplementations
 		: m_Path(filepath)
 	{
 		m_Identifier = CreateShader();
+	}
+
+	GLShader::GLShader(GLShader&& other) noexcept
+		: m_Path(std::move(other.m_Path))
+		, m_Identifier(std::exchange(other.m_Identifier, 0))
+		, m_UniformLocationCache(std::move(other.m_UniformLocationCache))
+	{
+		other.m_UniformLocationCache.clear();
+	}
+
+	GLShader& GLShader::operator=(GLShader&& other) noexcept
+	{
+		if (this != &other)
+		{
+			if (m_Identifier != 0)
+			{
+				GLCall(glDeleteProgram(m_Identifier));
+				m_Identifier = 0;
+			}
+
+			m_Path = std::move(other.m_Path);
+			m_Identifier = std::exchange(other.m_Identifier, 0);
+			m_UniformLocationCache = std::move(other.m_UniformLocationCache);
+			other.m_UniformLocationCache.clear();
+		}
+
+		return *this;
+	}
+
+	GLShader::~GLShader()
+	{
+		if (m_Identifier != 0)
+		{
+			GLCall(glDeleteProgram(m_Identifier));
+			m_Identifier = 0;
+		}
 	}
 
 	void GLShader::Bind() const

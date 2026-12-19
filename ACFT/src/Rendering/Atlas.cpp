@@ -13,12 +13,30 @@ namespace ACFT
 	Atlas::~Atlas()
 	{
 		delete[] m_AtlasData;
+		m_AtlasData = nullptr;
 	}
 
 	void Atlas::InitAtlas(int channels)
 	{
-		this->m_AtlasData = new unsigned char[m_MaxHorizontalTextures * m_WidthPerTexture *
-			m_MaxVerticalTextures * m_HeightPerTexture * channels];
+		if (m_AtlasData != nullptr || m_Channels != 0)
+		{
+			ACFT_LOG_WARN("[Atlas] Trying to re-initialize an atlas that is already initialized.");
+			return;
+		}
+
+		if (channels <= 0 || m_WidthPerTexture <= 0 || m_HeightPerTexture <= 0
+			|| m_MaxHorizontalTextures <= 0 || m_MaxVerticalTextures <= 0)
+		{
+			ACFT_LOG_ERROR("[Atlas] Invalid atlas dimensions or channel count; atlas was not initialized.");
+			return;
+		}
+
+		const size_t pixel_count = static_cast<size_t>(m_MaxHorizontalTextures)
+			* static_cast<size_t>(m_WidthPerTexture)
+			* static_cast<size_t>(m_MaxVerticalTextures)
+			* static_cast<size_t>(m_HeightPerTexture);
+
+		this->m_AtlasData = new unsigned char[pixel_count * static_cast<size_t>(channels)];
 		this->m_Channels = channels;
 	}
 
@@ -29,6 +47,26 @@ namespace ACFT
 	
 	TextureInfo Atlas::AddTexture(Image& img)
 	{
+		if (img.GetInternalData() == nullptr || img.GetWidth() <= 0 || img.GetHeight() <= 0 || img.GetChannels() <= 0)
+		{
+			ACFT_LOG_ERROR("[Atlas] Cannot add an empty or failed image to the atlas!");
+			return {};
+		}
+
+		// GLTexture uploads the atlas as GL_RGBA8 / GL_RGBA. Keep the current
+		// RGBA-only asset constraint explicit instead of reading past the data.
+		if (img.GetChannels() != 4)
+		{
+			ACFT_LOG_ERROR("[Atlas] Only 4-channel (RGBA) images are supported, got {} channels!", img.GetChannels());
+			return {};
+		}
+
+		if (m_MaxHorizontalTextures <= 0 || m_MaxVerticalTextures <= 0)
+		{
+			ACFT_LOG_ERROR("[Atlas] Invalid atlas grid size!");
+			return {};
+		}
+
 		if (m_WidthPerTexture == 0)
 			m_WidthPerTexture = img.GetWidth();
 		if (m_HeightPerTexture == 0)
@@ -43,6 +81,11 @@ namespace ACFT
 		if (m_Channels == 0)
 		{
 			InitAtlas(img.GetChannels());
+			if (m_AtlasData == nullptr)
+			{
+				ACFT_LOG_ERROR("[Atlas] Failed to allocate atlas storage!");
+				return {};
+			}
 		}
 		else if (m_Channels != img.GetChannels())
 		{
@@ -50,7 +93,7 @@ namespace ACFT
 			return {};
 		}
 
-		if (m_CurrentRow >= m_MaxVerticalTextures)
+		if (m_CurrentRow >= m_MaxVerticalTextures || m_CurrentColumn >= m_MaxHorizontalTextures)
 		{
 			ACFT_LOG_ERROR("Trying to add a texture into a full atlas!");
 			return {};
@@ -62,7 +105,7 @@ namespace ACFT
 		for (size_t row = 0; row < img.GetHeight(); row++)
 		{
 			size_t atl_row_offset = atl_per_row_offset * (m_HeightPerTexture * m_CurrentRow + row);
-			memcpy(&this->m_AtlasData[atl_row_offset + atl_col_offset], &img.GetInternalData()[static_cast<size_t>(img.GetWidth()) * m_Channels * row], static_cast<size_t>(img.GetWidth()) * m_Channels);
+			memcpy(&this->m_AtlasData[atl_row_offset + atl_col_offset], &img_data[static_cast<size_t>(img.GetWidth()) * m_Channels * row], static_cast<size_t>(img.GetWidth()) * m_Channels);
 		}
 		
 		TextureInfo info{};
@@ -95,13 +138,13 @@ namespace ACFT
 	{
 		static TextureInfo empty{};
 		
-		if (idx >= m_TempInfos.size())
+		if (idx < 0 || static_cast<size_t>(idx) >= m_TempInfos.size())
 		{
 			ACFT_LOG_WARN("[Atlas] Index exceeded while trying to get TextureInfo. Returning empty info.");
 			return empty;
 		}
 
-		return m_TempInfos.at(idx);
+		return m_TempInfos.at(static_cast<size_t>(idx));
 	}
 
 	const unsigned char* Atlas::GetInternalData()

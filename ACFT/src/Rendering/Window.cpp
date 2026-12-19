@@ -1,5 +1,6 @@
 module;
 
+#include <atomic>
 #include <entt/entity/registry.hpp>
 
 module Window;
@@ -33,9 +34,11 @@ namespace ACFT
 			{
 				if (event->GetType() == Events::WINDOW_RESIZE)
 				{
-					auto info = *event->GetInfo<WindowSizeInfo>();
-					wd->m_Width = info.width;
-					wd->m_Height = info.height;
+					if (auto* info = event->GetInfo<WindowSizeInfo>())
+					{
+						wd->m_Width.store(info->width, std::memory_order_release);
+						wd->m_Height.store(info->height, std::memory_order_release);
+					}
 				}
 			};
 		EventManager::Global().Subscribe(window, Events::WINDOW_RESIZE, resize_callback);
@@ -53,44 +56,53 @@ namespace ACFT
 
 	std::pair<float, float> Window::GetUserAreaSize()
 	{
+		const int width = m_Width.load(std::memory_order_acquire);
+		const int height = m_Height.load(std::memory_order_acquire);
+
 		if (m_UserArea.use_percentage)
 		{
-			return { m_Width * (1.0f - m_UserArea.left - m_UserArea.right), m_Height * (1.0f - m_UserArea.top - m_UserArea.bottom) };
+			return { width * (1.0f - m_UserArea.left - m_UserArea.right), height * (1.0f - m_UserArea.top - m_UserArea.bottom) };
 		}
 		else
 		{
-			return { m_Width - m_UserArea.left - m_UserArea.right, m_Height - m_UserArea.top - m_UserArea.bottom };
+			return { width - m_UserArea.left - m_UserArea.right, height - m_UserArea.top - m_UserArea.bottom };
 		}
 	}
 
 	bool Window::IsPosInUserArea(double x, double y)
 	{
+		const int width = m_Width.load(std::memory_order_acquire);
+		const int height = m_Height.load(std::memory_order_acquire);
+
 		double left, right, top, bottom;
 		if (m_UserArea.use_percentage)
 		{
-			left = m_Width * m_UserArea.left;
-			right = m_Width * (1.0f - m_UserArea.right);
-			top = m_Height * m_UserArea.top;
-			bottom = m_Height * (1.0f - m_UserArea.bottom);
+			left = width * m_UserArea.left;
+			right = width * (1.0f - m_UserArea.right);
+			top = height * m_UserArea.top;
+			bottom = height * (1.0f - m_UserArea.bottom);
 		}
 		else
 		{
 			left = m_UserArea.left;
-			right = m_Width - m_UserArea.right;
+			right = width - m_UserArea.right;
 			top = m_UserArea.top;
-			bottom = m_Height - m_UserArea.bottom;
+			bottom = height - m_UserArea.bottom;
 		}
 		return x >= left && x <= right && y >= top && y <= bottom;
 	}
 
 	std::pair<double, double> Window::WindowPosToUserAreaPos(double x, double y)
 	{
+		const int width = m_Width.load(std::memory_order_acquire);
+		const int height = m_Height.load(std::memory_order_acquire);
+
 		double O_x, O_y;
 
 		if (m_UserArea.use_percentage)
 		{
-			O_x = m_Width * m_UserArea.left;
-			O_y = m_Height * m_UserArea.top;
+			O_x = width * m_UserArea.left;
+			O_y = height * m_UserArea.top;
 		}
 		else
 		{
@@ -103,12 +115,15 @@ namespace ACFT
 
 	std::pair<double, double> Window::UserAreaPosToWindowPos(double x, double y)
 	{
+		const int width = m_Width.load(std::memory_order_acquire);
+		const int height = m_Height.load(std::memory_order_acquire);
+
 		double O_x, O_y;
 
 		if (m_UserArea.use_percentage)
 		{
-			O_x = m_Width * m_UserArea.left;
-			O_y = m_Height * m_UserArea.top;
+			O_x = width * m_UserArea.left;
+			O_y = height * m_UserArea.top;
 		}
 		else
 		{

@@ -15,6 +15,7 @@ module;
 
 #include <entt/entity/registry.hpp>
 
+#include <array>
 #include <atomic>
 
 module Window:OpenGLWindow;
@@ -38,6 +39,13 @@ namespace ACFT
 		int WindowStartY = 0;
 		bool CanDrag = false;
 		bool Dragging = false;
+
+		// Standard cursors are cached per window and type. normal stays nullptr
+		// (GLFW's default cursor); every other entry is created lazily and freed
+		// before the GLFW window/GLFW itself is destroyed.
+		std::array<GLFWcursor*, static_cast<size_t>(CursorType::all_resize) + 1> StandardCursors{};
+		CursorType CurrentCursor = CursorType::normal;
+		bool HasCursor = false;
 
 #if defined (ACFT_PLATFORM_WINDOWS)
 		HWND RawHandle;
@@ -67,10 +75,12 @@ namespace ACFT
 		// Calculates where the window should be.
 		GLFWmonitor* primary = glfwGetPrimaryMonitor();
 		const GLFWvidmode* mode = glfwGetVideoMode(primary);
-		int pos_x = mode->width / 2 - m_Width / 2;
-		int pos_y = mode->height / 2 - m_Height / 2;
+		const int initial_width = m_Width.load(std::memory_order_acquire);
+		const int initial_height = m_Height.load(std::memory_order_acquire);
+		int pos_x = mode->width / 2 - initial_width / 2;
+		int pos_y = mode->height / 2 - initial_height / 2;
 		
-		m_RawWindow = glfwCreateWindow(m_Width, m_Height, Config::GetWindowName().data(), nullptr, nullptr);
+		m_RawWindow = glfwCreateWindow(initial_width, initial_height, Config::GetWindowName().data(), nullptr, nullptr);
 		if (!m_RawWindow)
 		{
 			glfwTerminate();
@@ -128,7 +138,23 @@ namespace ACFT
 
 	OpenGLWindow::~OpenGLWindow()
 	{
-		glfwDestroyWindow(m_RawWindow);
+		if (m_Info)
+		{
+			for (GLFWcursor*& cursor : m_Info->StandardCursors)
+			{
+				if (cursor != nullptr)
+				{
+					glfwDestroyCursor(cursor);
+					cursor = nullptr;
+				}
+			}
+		}
+
+		if (m_RawWindow)
+		{
+			glfwDestroyWindow(m_RawWindow);
+			m_RawWindow = nullptr;
+		}
 		WindowCount--;
 
 		if (m_Info)
@@ -186,13 +212,6 @@ namespace ACFT
 	{
 		EventManager::Global().DistributeEvent(Events::MOUSE_BUTTON,
 			MouseButtonInfo{ button, action == GLFW_PRESS, mods }
-		);
-	}
-
-	void OpenGLWindow::ScrollCallback(GLFWwindow* window, double xoffset, double yoffset)
-	{
-		EventManager::Global().DistributeEvent(Events::SCROLL,
-			ScrollInfo{ xoffset, yoffset }
 		);
 	}
 
@@ -278,39 +297,37 @@ namespace ACFT
 
 	void OpenGLWindow::SetCursor(CursorType cursor)
 	{
-		GLFWcursor* new_cursor = nullptr;
+		const size_t cursor_index = static_cast<size_t>(cursor);
+		if (cursor_index >= m_Info->StandardCursors.size())
+			return;
 
-		switch (cursor)
+		if (m_Info->HasCursor && m_Info->CurrentCursor == cursor)
+			return;
+
+		GLFWcursor*& cached_cursor = m_Info->StandardCursors[cursor_index];
+		if (cached_cursor == nullptr && cursor != CursorType::normal)
 		{
-		case CursorType::input:
-			new_cursor = glfwCreateStandardCursor(GLFW_IBEAM_CURSOR);
-			break;
-		case CursorType::crosshair:
-			new_cursor = glfwCreateStandardCursor(GLFW_CROSSHAIR_CURSOR);
-			break;
-		case CursorType::pointing_hand:
-			new_cursor = glfwCreateStandardCursor(GLFW_POINTING_HAND_CURSOR);
-			break;
-		case CursorType::h_resize:
-			new_cursor = glfwCreateStandardCursor(GLFW_HRESIZE_CURSOR);
-			break;
-		case CursorType::v_resize:
-			new_cursor = glfwCreateStandardCursor(GLFW_VRESIZE_CURSOR);
-			break;
-		case CursorType::nwse_resize:
-			new_cursor = glfwCreateStandardCursor(GLFW_RESIZE_NWSE_CURSOR);
-			break;
-		case CursorType::nesw_resize:
-			new_cursor = glfwCreateStandardCursor(GLFW_RESIZE_NESW_CURSOR);
-			break;
-		case CursorType::all_resize:
-			new_cursor = glfwCreateStandardCursor(GLFW_RESIZE_ALL_CURSOR);
-			break;
-		default:
-			break;
+			int shape = 0;
+			switch (cursor)
+			{
+			case CursorType::input:          shape = GLFW_IBEAM_CURSOR; break;
+			case CursorType::crosshair:      shape = GLFW_CROSSHAIR_CURSOR; break;
+			case CursorType::pointing_hand:  shape = GLFW_POINTING_HAND_CURSOR; break;
+			case CursorType::h_resize:       shape = GLFW_HRESIZE_CURSOR; break;
+			case CursorType::v_resize:       shape = GLFW_VRESIZE_CURSOR; break;
+			case CursorType::nwse_resize:    shape = GLFW_RESIZE_NWSE_CURSOR; break;
+			case CursorType::nesw_resize:    shape = GLFW_RESIZE_NESW_CURSOR; break;
+			case CursorType::all_resize:     shape = GLFW_RESIZE_ALL_CURSOR; break;
+			default: break;
+			}
+
+			if (shape != 0)
+				cached_cursor = glfwCreateStandardCursor(shape);
 		}
 
-		glfwSetCursor(m_RawWindow, new_cursor);
+		glfwSetCursor(m_RawWindow, cached_cursor);
+		m_Info->CurrentCursor = cursor;
+		m_Info->HasCursor = true;
 	}
 
 	void OpenGLWindow::SetDragAbility(bool allow_drag)

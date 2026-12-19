@@ -17,7 +17,6 @@ namespace ACFT
 		ACFT_API Sprite() = default;
 
 		ACFT_API void UseAtlas(Ref<Atlas> atlas);
-		ACFT_API void UseAtlas(Scope<Atlas> atlas);
 
 		ACFT_API void SetInterval(float interval_ms);
 

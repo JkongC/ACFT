@@ -20,7 +20,7 @@ import :GLVertexArray;
 import :GLIndexBuilder;
 import :GLTexture;
 import :GLShader;
-import ACFT.EnhancingFuncs;
+import TemplateHelper.Variant;
 
 #include "gldbg.h"
 
@@ -36,6 +36,12 @@ namespace ACFT
 	
 	void OpenGLRenderer::DrawTesselator(const Tesselator& tesselator)
 	{
+		if (!m_RenderContext.shader || !m_RenderContext.camera)
+		{
+			ACFT_LOG_ERROR("[GLRenderer] Shader or camera is not set; skipping draw.");
+			return;
+		}
+
 		bool immediate_draw = false;
 		
 		auto vao_it = this->m_VAOs.find(tesselator.GetMode());
@@ -59,17 +65,20 @@ namespace ACFT
 
 		GLuint shader_id;
 		RenderObjectIdentifier _id = m_RenderContext.shader->GetIdentifier();
-		shader_id = VariantHelper::ValueOr<unsigned int>(_id, 0);
+		shader_id = TemplateHelper::Variant::ValueOr<unsigned int>(_id, 0);
 
-		if (auto it = m_ShaderCache.find(shader_id); 
-			it != m_ShaderCache.end())
+		auto shader_it = m_ShaderCache.find(shader_id);
+		if (shader_it == m_ShaderCache.end())
 		{
-			auto& [id, shader] = *it;
-			shader.Bind();
-
-			auto [vp_width, vp_height] = m_Window->GetUserAreaSize();
-			shader.SetUniformMat4f("mvp", m_RenderContext.camera->GetVPMatrix(vp_width, vp_height));
+			ACFT_LOG_ERROR("[GLRenderer] Shader {} is not in the shader cache; skipping draw.", shader_id);
+			return;
 		}
+
+		auto& [id, shader] = *shader_it;
+		shader.Bind();
+
+		auto [vp_width, vp_height] = m_Window->GetUserAreaSize();
+		shader.SetUniformMat4f("mvp", m_RenderContext.camera->GetVPMatrix(vp_width, vp_height));
 
 		auto& vertices = tesselator.GetVertices();
 		for (const Scope<Vertex>& vtx : vertices)
@@ -121,7 +130,7 @@ namespace ACFT
 
 	void OpenGLRenderer::DrawPipeline(Ref<RenderPipeline> pipeline)
 	{
-		using namespace VariantHelper;
+		using namespace TemplateHelper::Variant;
 		
 		if (!pipeline)
 			return;
@@ -338,7 +347,7 @@ namespace ACFT
 	RenderObjectIdentifier OpenGLRenderer::MakeShader(const std::filesystem::path& shader_path, ShaderLang language, ShaderType type)
 	{
 		Scope<GLShader> shader = MakeScope<GLShader>(shader_path);
-		unsigned int id = VariantHelper::Value<unsigned int>(shader->GetIdentifier());
+		unsigned int id = TemplateHelper::Variant::Value<unsigned int>(shader->GetIdentifier());
 		m_ShaderCache.try_emplace(id, std::move(*shader));
 		return id;
 	}
@@ -346,7 +355,7 @@ namespace ACFT
 	RenderObjectIdentifier OpenGLRenderer::MakeBasicShader()
 	{
 		Scope<GLShader> shader = MakeScope<GLShader>();
-		unsigned int id = VariantHelper::Value<unsigned int>(shader->GetIdentifier());
+		unsigned int id = TemplateHelper::Variant::Value<unsigned int>(shader->GetIdentifier());
 		m_ShaderCache.try_emplace(id, std::move(*shader));
 		return id;
 	}

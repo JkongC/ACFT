@@ -12,6 +12,10 @@ namespace GLImplementations
 	public:
 		VertexArray(const VertexBufferLayout& layout, const VertexBuffer& vbo, IndexBuffer&& ibo);
 		VertexArray(const VertexBufferLayout& layout, const Ref<VertexBuffer>& vbo, const Ref<IndexBuffer>& ibo);
+		VertexArray(const VertexArray&) = delete;
+		VertexArray& operator=(const VertexArray&) = delete;
+		VertexArray(VertexArray&& other) noexcept;
+		VertexArray& operator=(VertexArray&& other) noexcept;
 		~VertexArray();
 
 		void Bind() const;
@@ -24,6 +28,6 @@ namespace GLImplementations
 
 	private:
 		Ref<IndexBuffer> m_IBO;
-		unsigned int m_ArrayID;
+		unsigned int m_ArrayID{ 0 };
 	};
 }

@@ -8,7 +8,6 @@ export module Window:OpenGLWindow;
 import <variant>;
 
 import Window;
-import ACFT.EnhancingFuncs;
 
 namespace ACFT
 {
@@ -48,7 +47,6 @@ namespace ACFT
 	private:
 		static void MousePosCallback(GLFWwindow* window, double xpos, double ypos);
 		static void MouseButtonCallback(GLFWwindow* window, int button, int action, int mods);
-		static void ScrollCallback(GLFWwindow* window, double xoffset, double yoffset);
 		static void KeyCallback(GLFWwindow* window, int key, int scancode, int action, int mods);
 		static void WindowResizeCallback(GLFWwindow* window, int width, int height);
 
@@ -60,6 +58,6 @@ namespace ACFT
 
 		struct WindowInfo;
 
-		WindowInfo* m_Info;
+		WindowInfo* m_Info{ nullptr };
 	};
 }

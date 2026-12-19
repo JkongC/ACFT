@@ -1,12 +1,13 @@
 module;
 
-#include <entt/entity/registry.hpp>
-
 #include "Platform.h"
 
 export module Event;
 
 export import EventInfo;
+// entt types are part of Event's public interface. Re-export the header unit
+// so importers can instantiate entt templates with their operators visible.
+export import Base.entt;
 
 import <string>;
 import <array>;

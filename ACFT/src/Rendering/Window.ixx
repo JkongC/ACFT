@@ -1,5 +1,7 @@
 module;
 
+#include <atomic>
+
 #include "Platform.h"
 
 export module Window;
@@ -35,9 +37,9 @@ namespace ACFT
 	public:
 		static ACFT_API Ref<Window> InitWindow(int width, int height, bool customized_border = false, UserAreaRect user_area = {});
 		
-		ACFT_API inline int GetWidth() const { return m_Width; }
+		ACFT_API inline int GetWidth() const { return m_Width.load(std::memory_order_acquire); }
 
-		ACFT_API inline int GetHeight() const { return m_Height; }
+		ACFT_API inline int GetHeight() const { return m_Height.load(std::memory_order_acquire); }
 
 		ACFT_API virtual std::pair<int, int> GetPos() = 0;
 		ACFT_API virtual void SetPos(int x, int y) = 0;
@@ -79,8 +81,12 @@ namespace ACFT
 			, m_CustomizedBorder(customized_border), m_UserArea(user_area) {}
 
 	protected:
-		int m_Width;
-		int m_Height;
+		// Written by the render thread's WINDOW_RESIZE callback and read by the render
+		// thread (renderer/camera) as well as potentially by other threads (e.g. the
+		// main thread's camera conversion). Atomic so these cross-thread reads are not a
+		// C++ data race (RUN-02).
+		std::atomic<int> m_Width;
+		std::atomic<int> m_Height;
 
 		bool m_CustomizedBorder;
 		UserAreaRect m_UserArea;

@@ -92,8 +92,10 @@ namespace ACFT
 		}
 
 	private:
-		std::unordered_map<Primitive, VertexArray> m_VAOs;
+		// Destruction runs in reverse declaration order: VBOs must outlive the VAOs
+		// (and the IndexBuffers they own through m_IBO), so declare VBOs first.
 		std::unordered_map<Primitive, VertexBuffer> m_VBOs;
+		std::unordered_map<Primitive, VertexArray> m_VAOs;
 
 		std::unordered_map<GLuint, GLTexture> m_TextureCache;
 		std::unordered_map<GLuint, GLShader> m_ShaderCache;
@@ -101,8 +103,5 @@ namespace ACFT
 		std::unordered_map<GLuint, GLFrameBuffer> m_FrameBufferCache;
 		
 		Primitive m_CurrentPrimitive;
-
-		bool m_UsingBasicShader = false;
 	};
 }
-

@@ -18,7 +18,9 @@ namespace GLImplementations
 	public:
 		IndexBuffer();
 		IndexBuffer(const IndexBuffer&) = delete;
-		IndexBuffer(IndexBuffer&&) = default;
+		IndexBuffer& operator=(const IndexBuffer&) = delete;
+		IndexBuffer(IndexBuffer&& other) noexcept;
+		IndexBuffer& operator=(IndexBuffer&& other) noexcept;
 		~IndexBuffer();
 
 		void Bind() const;
@@ -56,7 +58,7 @@ namespace GLImplementations
 		inline size_t GetSize() const { return m_Size; }
 
 	private:
-		unsigned int m_BufferID;
+		unsigned int m_BufferID{ 0 };
 		size_t m_Count{0};
 		size_t m_Size{0};
 		bool m_Dynamic{false};

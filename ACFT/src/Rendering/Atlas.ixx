@@ -17,6 +17,9 @@ namespace ACFT
 	{
 	public:
 		ACFT_API Atlas(int horizontal_textures, int vertical_textures);
+		// Atlas owns m_AtlasData; the implicit copy would double-free it.
+		ACFT_API Atlas(const Atlas&) = delete;
+		ACFT_API Atlas& operator=(const Atlas&) = delete;
 		ACFT_API ~Atlas();
 
 		ACFT_API void InitAtlas(int channels);
@@ -42,7 +45,7 @@ namespace ACFT
 		ACFT_API int GetTotalHeight();
 
 	private:
-		unsigned char* m_AtlasData;
+		unsigned char* m_AtlasData{ nullptr };
 		int m_WidthPerTexture{ 0 };
 		int m_HeightPerTexture{ 0 };
 		int m_Channels{ 0 };

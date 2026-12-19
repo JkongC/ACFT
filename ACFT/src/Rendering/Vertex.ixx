@@ -1,11 +1,12 @@
 module;
 
-#include <entt/entity/registry.hpp>
-
 #include "Platform.h"
 
 export module Vertex;
 
+// Vertex stores attributes in an entt registry; importers need the entt
+// declarations as well (not just the module's private global fragment).
+export import Base.entt;
 import Log;
 
 namespace ACFT

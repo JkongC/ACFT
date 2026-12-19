@@ -1,151 +1,17 @@
 export module ACFT.CoTask;
 
 import <coroutine>;
+import <exception>;
 
 namespace ACFT::Coroutine
 {
-	export template<typename T = void>
-	struct Task
-	{
-		struct promise_type;
-		using handle_type = std::coroutine_handle<promise_type>;
-
-		struct promise_type
-		{
-			std::conditional_t<std::is_same_v<T, void>, std::nullptr_t, T> result;
-
-			Task<T> get_return_object() { return handle_type::from_promise(*this); }
-			std::suspend_always initial_suspend() noexcept { return {}; }
-
-			auto final_suspend() noexcept
-			{
-				if constexpr (std::is_same_v<T, void>)
-				{
-					return std::suspend_never{};
-				}
-				else
-				{
-					struct FinalAwaitableWithResult
-					{
-						T res;
-
-						bool await_ready() const { return false; }
-						void await_suspend(std::coroutine_handle<>) {}
-						T await_resume() const
-						{
-							return std::move(res);
-						}
-					};
-
-					return FinalAwaitableWithResult{ std::move(result) };
-				}
-			}
-			
-			template<std::convertible_to<T> From>
-			void return_value(From&& val)
-				requires !std::is_same_v<T, void>
-			{
-				result = std::forward<From>(val);
-			}
-		};
-
-		void operator()() const
-		{
-			handle.resume();
-		}
-
-		explicit operator bool() const
-		{
-			return !handle.done();
-		}
-
-		Task(handle_type h) : handle(h) {}
-		~Task() { if (handle) handle.destroy(); }
-
-	protected:
-		handle_type handle;
-	};
-
 	export template<typename T>
-	struct TimestepTask
-	{
-		struct promise_type;
-		using handle_type = std::coroutine_handle<promise_type>;
+	struct TimestepTask;
 
-		struct promise_type
-		{
-			T result;
-
-			float time_step;
-			bool time_step_updated = false;
-
-			Task<T> get_return_object() { return handle_type::from_promise(*this); }
-			std::suspend_always initial_suspend() noexcept { return {}; }
-
-			auto final_suspend() noexcept
-			{
-				struct FinalAwaitableWithResult
-				{
-					T res;
-
-					bool await_ready() const { return false; }
-					bool await_suspend(std::coroutine_handle<>) { return false; }
-					T await_resume() const
-					{
-						return std::move(res);
-					}
-				};
-
-				return FinalAwaitableWithResult{ std::move(result) };
-			}
-
-			template<std::convertible_to<T> From>
-			void return_value(From&& val)
-				requires !std::is_same_v<T, void>
-			{
-				result = std::forward<From>(val);
-			}
-
-			void unhandled_exception() {}
-		};
-
-		void operator()(float time_step)
-		{
-			auto& promise = handle.promise();
-			promise.time_step = time_step;
-			promise.time_step_updated = true;
-			handle.resume();
-		}
-
-		operator bool() const
-		{
-			return handle.done();
-		}
-
-		struct TimestepAwaitable
-		{
-			promise_type* promise;
-			
-			bool await_ready() const { return false; }
-			void await_suspend(std::coroutine_handle<promise_type> h) 
-			{
-				promise = &h.promise();
-				promise->time_step_updated = false;
-			}
-			float await_resume() const 
-			{
-				return promise->time_step;
-			}
-		};
-
-		TimestepTask(handle_type _h) : handle(_h) {}
-		~TimestepTask() { }
-
-	private:
-		handle_type handle;
-	};
-
-	export template<>
+	// Only the void form is kept: it is the coroutine used by the Sandbox
+	// shutdown fade. See COR-01 and decision 2 in
+	// docs/reviews/2026-12-19-decisions.md.
+	template<>
 	struct TimestepTask<void>
 	{
 		struct promise_type;
@@ -153,51 +19,89 @@ namespace ACFT::Coroutine
 
 		struct promise_type
 		{
-			float time_step;
-			bool time_step_updated = false;
+			float time_step = 0.0f;
 
-			TimestepTask<void> get_return_object() { return handle_type::from_promise(*this); }
+			TimestepTask<void> get_return_object() noexcept
+			{
+				return TimestepTask{ handle_type::from_promise(*this) };
+			}
 			std::suspend_always initial_suspend() noexcept { return {}; }
 			std::suspend_always final_suspend() noexcept { return {}; }
-
-			void return_void() {}
-
-			void unhandled_exception() {}
+			void return_void() noexcept {}
+			void unhandled_exception() noexcept { std::terminate(); }
 		};
 
+		TimestepTask() noexcept = default;
+		explicit TimestepTask(handle_type h) noexcept : handle(h) {}
+		TimestepTask(const TimestepTask&) = delete;
+		TimestepTask& operator=(const TimestepTask&) = delete;
+
+		TimestepTask(TimestepTask&& other) noexcept : handle(other.handle)
+		{
+			other.handle = nullptr;
+		}
+
+		TimestepTask& operator=(TimestepTask&& other) noexcept
+		{
+			if (this != &other)
+			{
+				Destroy();
+				handle = other.handle;
+				other.handle = nullptr;
+			}
+			return *this;
+		}
+
+		~TimestepTask() { Destroy(); }
+
+		// Resuming a finished (or empty) task is a no-op. A coroutine frame is
+		// destroyed by the owner, exactly once, whether or not it completed.
 		void operator()(float time_step)
 		{
-			auto& promise = handle.promise();
-			promise.time_step = time_step;
-			promise.time_step_updated = true;
+			if (!handle || handle.done())
+				return;
+
+			handle.promise().time_step = time_step;
 			handle.resume();
 		}
 
-		operator bool() const
+		// True while the coroutine can still be resumed.
+		explicit operator bool() const noexcept
 		{
-			return handle.done();
+			return handle && !handle.done();
+		}
+
+		bool Done() const noexcept
+		{
+			return !handle || handle.done();
 		}
 
 		struct TimestepAwaitable
 		{
-			promise_type* promise;
+			promise_type* promise = nullptr;
 
-			bool await_ready() const { return false; }
-			void await_suspend(std::coroutine_handle<promise_type> h)
+			bool await_ready() const noexcept { return false; }
+			void await_suspend(std::coroutine_handle<promise_type> h) noexcept
 			{
 				promise = &h.promise();
-				promise->time_step_updated = false;
 			}
-			float await_resume() const
+			float await_resume() const noexcept
 			{
 				return promise->time_step;
 			}
 		};
 
-		TimestepTask(handle_type _h) : handle(_h) {}
-		~TimestepTask() { if (handle && !handle.done()) handle.destroy(); }
+	private:
+		void Destroy() noexcept
+		{
+			if (handle)
+			{
+				handle.destroy();
+				handle = nullptr;
+			}
+		}
 
 	private:
-		handle_type handle;
+		handle_type handle{};
 	};
 }

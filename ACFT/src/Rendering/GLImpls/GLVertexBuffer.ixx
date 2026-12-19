@@ -15,6 +15,10 @@ namespace GLImplementations
 	public:
 		VertexBuffer();
 		VertexBuffer(size_t max_size);
+		VertexBuffer(const VertexBuffer&) = delete;
+		VertexBuffer& operator=(const VertexBuffer&) = delete;
+		VertexBuffer(VertexBuffer&& other) noexcept;
+		VertexBuffer& operator=(VertexBuffer&& other) noexcept;
 		~VertexBuffer();
 
 		void Init(size_t max_size);
@@ -41,7 +45,7 @@ namespace GLImplementations
 		}
 
 	private:
-		unsigned int m_BufferID;
+		unsigned int m_BufferID{ 0 };
 		size_t m_MaxBufferSize{ 0 };
 		size_t m_CurrentSize{ 0 };
 		size_t m_CurrentVertexCount{ 0 };

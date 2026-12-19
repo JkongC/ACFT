@@ -12,7 +12,10 @@ namespace GLImplementations
 	public:
 		GLTexture(Ref<Atlas> atlas);
 		GLTexture(Ref<Image> img);
-		GLTexture(GLTexture&&);
+		GLTexture(const GLTexture&) = delete;
+		GLTexture& operator=(const GLTexture&) = delete;
+		GLTexture(GLTexture&& other) noexcept;
+		GLTexture& operator=(GLTexture&& other) noexcept;
 		~GLTexture();
 
 		inline unsigned int GetID() const { return m_ID; }
@@ -24,8 +27,8 @@ namespace GLImplementations
 		void Unbind() const;
 
 	private:
-		int m_Width;
-		int m_Height;
-		unsigned int m_ID;
+		int m_Width{ 0 };
+		int m_Height{ 0 };
+		unsigned int m_ID{ 0 };
 	};
 }

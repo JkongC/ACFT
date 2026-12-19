@@ -35,14 +35,14 @@ namespace TemplateHelper::Type
 	template<template<typename...> typename T1, typename... Args1, template<typename...> typename T2, typename... Args2>
 	struct _SamePrimary<T1<Args1...>, T2<Args2...>>
 	{
-		static constexpr bool value = std::same_as<T1<Args1...>, T2<Args1...>>;
+		static constexpr bool value = std::same_as<T1<Args1...>, T2<Args2...>>;
 	};
 
 	template<typename T1, typename T2>
 	constexpr bool _SamePrimary_v = _SamePrimary<T1, T2>::value;
 
 	export template<typename T, template<typename...> typename Primary>
-		concept SpecializationOf = _IsPrimary_v<std::remove_all_extents_t<T>, Primary>;
+		concept SpecializationOf = _IsPrimary_v<std::remove_cvref_t<std::remove_all_extents_t<T>>, Primary>;
 
 	export template<typename T1, typename T2>
 		concept OfSamePrimary = _SamePrimary_v<T1, T2>;
@@ -68,7 +68,7 @@ namespace TemplateHelper::Type
 		Complex<Ts...> c;
 	};
 
-	export template<typename T>
+	template<typename T>
 		struct Complex<T>
 	{
 		T o;

@@ -5,6 +5,8 @@ module;
 
 #include <entt/entity/registry.hpp>
 
+#include <utility>
+
 module Renderer:GLVertexBuffer;
 
 import Log;
@@ -28,9 +30,44 @@ namespace GLImplementations
 		Unbind();
 	}
 
+	VertexBuffer::VertexBuffer(VertexBuffer&& other) noexcept
+		: m_BufferID(std::exchange(other.m_BufferID, 0))
+		, m_MaxBufferSize(other.m_MaxBufferSize)
+		, m_CurrentSize(other.m_CurrentSize)
+		, m_CurrentVertexCount(other.m_CurrentVertexCount)
+	{
+		other.m_MaxBufferSize = 0;
+		other.m_CurrentSize = 0;
+		other.m_CurrentVertexCount = 0;
+	}
+
+	VertexBuffer& VertexBuffer::operator=(VertexBuffer&& other) noexcept
+	{
+		if (this != &other)
+		{
+			if (m_BufferID != 0)
+				glDeleteBuffers(1, &m_BufferID);
+
+			m_BufferID = std::exchange(other.m_BufferID, 0);
+			m_MaxBufferSize = other.m_MaxBufferSize;
+			m_CurrentSize = other.m_CurrentSize;
+			m_CurrentVertexCount = other.m_CurrentVertexCount;
+
+			other.m_MaxBufferSize = 0;
+			other.m_CurrentSize = 0;
+			other.m_CurrentVertexCount = 0;
+		}
+
+		return *this;
+	}
+
 	VertexBuffer::~VertexBuffer()
 	{
-		glDeleteBuffers(1, &m_BufferID);
+		if (m_BufferID != 0)
+		{
+			glDeleteBuffers(1, &m_BufferID);
+			m_BufferID = 0;
+		}
 	}
 
 	void VertexBuffer::Init(size_t max_size)

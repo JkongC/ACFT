@@ -12,8 +12,13 @@ namespace ACFT
 	{
 	public:
 		ACFT_API Image();
-		ACFT_API Image(const Image&);
-		ACFT_API Image(Image&&) = default;
+		// Image owns the stb_image allocation through m_Data. Copying is not used
+		// anywhere and the old copy constructor only re-read a path that was never
+		// stored, so copies are rejected explicitly and moves transfer ownership.
+		ACFT_API Image(const Image&) = delete;
+		ACFT_API Image& operator=(const Image&) = delete;
+		ACFT_API Image(Image&& other) noexcept;
+		ACFT_API Image& operator=(Image&& other) noexcept;
 		ACFT_API Image(const std::filesystem::path& path, bool flip_vertically = false);
 		ACFT_API ~Image();
 
@@ -29,8 +34,8 @@ namespace ACFT
 		unsigned char* m_Data = nullptr;
 		std::filesystem::path m_ImagePath;
 
-		int m_Width;
-		int m_Height;
-		int m_Channels;
+		int m_Width = 0;
+		int m_Height = 0;
+		int m_Channels = 0;
 	};
 }

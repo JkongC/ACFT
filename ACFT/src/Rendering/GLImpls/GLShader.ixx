@@ -26,7 +26,11 @@ namespace GLImplementations
 	public:
 		GLShader();
 		GLShader(const std::filesystem::path& path);
-		GLShader(GLShader&&) = default;
+		GLShader(const GLShader&) = delete;
+		GLShader& operator=(const GLShader&) = delete;
+		GLShader(GLShader&& other) noexcept;
+		GLShader& operator=(GLShader&& other) noexcept;
+		~GLShader();
 
 		void Bind() const;
 		void Unbind() const;
@@ -49,7 +53,7 @@ namespace GLImplementations
 
 	private:
 		std::filesystem::path m_Path;
-		unsigned int m_Identifier;
+		unsigned int m_Identifier{ 0 };
 		mutable std::unordered_map<std::string, int, StringHashFunc, EqualFunc> m_UniformLocationCache;
 	};
 }

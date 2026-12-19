@@ -6,6 +6,8 @@ module;
 #include <Windows.h>
 #include <malloc.h>
 
+#include <utility>
+
 module Image;
 
 import Log;
@@ -13,13 +15,35 @@ import Log;
 namespace ACFT
 {
 	Image::Image()
-		: m_Width(0), m_Height(0), m_Channels(0), m_Data(nullptr)
 	{
 	}
 
-	Image::Image(const Image& other)
+	Image::Image(Image&& other) noexcept
+		: m_Data(std::exchange(other.m_Data, nullptr))
+		, m_ImagePath(std::move(other.m_ImagePath))
+		, m_Width(std::exchange(other.m_Width, 0))
+		, m_Height(std::exchange(other.m_Height, 0))
+		, m_Channels(std::exchange(other.m_Channels, 0))
 	{
-		InitImage(other.GetImagePath());
+		other.m_ImagePath.clear();
+	}
+
+	Image& Image::operator=(Image&& other) noexcept
+	{
+		if (this == &other)
+			return *this;
+
+		if (this->m_Data != nullptr)
+			stbi_image_free(this->m_Data);
+
+		this->m_Data = std::exchange(other.m_Data, nullptr);
+		this->m_ImagePath = std::move(other.m_ImagePath);
+		this->m_Width = std::exchange(other.m_Width, 0);
+		this->m_Height = std::exchange(other.m_Height, 0);
+		this->m_Channels = std::exchange(other.m_Channels, 0);
+		other.m_ImagePath.clear();
+
+		return *this;
 	}
 	
 	Image::Image(const std::filesystem::path& path, bool flip_vertically)
@@ -29,7 +53,8 @@ namespace ACFT
 
 	Image::~Image()
 	{
-		stbi_image_free(this->m_Data);
+		if (this->m_Data != nullptr)
+			stbi_image_free(this->m_Data);
 	}
 
 	void Image::InitImage(const std::filesystem::path& path, bool flip_vertically)
@@ -39,6 +64,11 @@ namespace ACFT
 			ACFT_LOG_WARN("Trying to init an image that is already initialized.");
 			return;
 		}
+
+		this->m_ImagePath = path;
+		this->m_Width = 0;
+		this->m_Height = 0;
+		this->m_Channels = 0;
 	
 		stbi_set_flip_vertically_on_load(flip_vertically ? 1 : 0);
 		this->m_Data = stbi_load(path.string().c_str(), &this->m_Width, &this->m_Height, &this->m_Channels, 0);

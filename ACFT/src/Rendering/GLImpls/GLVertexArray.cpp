@@ -3,6 +3,8 @@ module;
 #include <glew.h>
 #include <glfw3.h>
 
+#include <utility>
+
 module Renderer:GLVertexArray;
 
 import Types;
@@ -28,11 +30,32 @@ namespace GLImplementations
 		Init(*vbo, layout);
 	}
 
+	VertexArray::VertexArray(VertexArray&& other) noexcept
+		: m_IBO(std::move(other.m_IBO))
+		, m_ArrayID(std::exchange(other.m_ArrayID, 0))
+	{
+	}
+
+	VertexArray& VertexArray::operator=(VertexArray&& other) noexcept
+	{
+		if (this != &other)
+		{
+			if (m_ArrayID != 0)
+				glDeleteVertexArrays(1, &m_ArrayID);
+
+			m_IBO = std::move(other.m_IBO);
+			m_ArrayID = std::exchange(other.m_ArrayID, 0);
+		}
+
+		return *this;
+	}
+
 	void VertexArray::Init(const VertexBuffer& vbo, const VertexBufferLayout& layout) const
 	{
 		Bind();
 		vbo.Bind();
-		m_IBO->Bind();
+		if (m_IBO)
+			m_IBO->Bind();
 		const auto& elements = layout.GetElements();
 		uintptr_t offset = 0;
 		for (unsigned int i = 0; i < elements.size(); i++) {
@@ -44,12 +67,17 @@ namespace GLImplementations
 		}
 		Unbind();
 		vbo.Unbind();
-		m_IBO->Unbind();
+		if (m_IBO)
+			m_IBO->Unbind();
 	}
 
 	VertexArray::~VertexArray()
 	{
-		glDeleteVertexArrays(1, &m_ArrayID);
+		if (m_ArrayID != 0)
+		{
+			glDeleteVertexArrays(1, &m_ArrayID);
+			m_ArrayID = 0;
+		}
 	}
 
 	void VertexArray::Bind() const

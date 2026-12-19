@@ -1,6 +1,9 @@
 module;
 
 #include <semaphore>
+#include <atomic>
+#include <chrono>
+#include <thread>
 
 #include <glew.h>
 #include <glfw3.h>
@@ -30,7 +33,10 @@ namespace ACFT
 	std::counting_semaphore<fThreads> appReady{ 0 };
 	std::binary_semaphore rendererContextCleaned{ 0 };
 	std::binary_semaphore windowCleaned{ 0 };
-	bool running = true;
+	// Written by the main thread when its update loop ends, read by the render thread
+	// as its loop condition. release/acquire makes the main thread's last App access
+	// happen-before the render thread's teardown (ReleaseApp/ReleaseRenderer).
+	std::atomic<bool> running = true;
 
 	template<ptrdiff_t SignalCount>
 	void AnnounceStage(std::counting_semaphore<SignalCount>& stage)
@@ -97,8 +103,6 @@ namespace ACFT
 		Engine::ReleaseApp();
 		Engine::ReleaseRenderer();
 
-		auto& f = Engine::s_Window;
-
 		AnnounceStage(rendererContextCleaned);
 	}
 
@@ -126,7 +130,7 @@ namespace ACFT
 			window->WaitEvents();
 		}
 
-		running = false;
+		running.store(false, std::memory_order_release);
 
 		Engine::CleanWindow();
 	}
@@ -142,7 +146,7 @@ namespace ACFT
 		Engine::InitApp();
 
 		auto& app = Engine::s_App;
-		while (running)
+		while (running.load(std::memory_order_acquire))
 		{
 			app->OnRender();
 
@@ -156,6 +160,22 @@ namespace ACFT
 		Engine::CleanRendererContext();
 	}
 	
+	// Only the default Windows + MSVC Render-only configuration (ACFT_RENDER_THREAD
+	// defined, ACFT_EVENT_THREAD not defined) is supported and verified in this pass.
+	// Other thread combinations in this file are frozen (RUN-04 / decision 3).
+	//
+	// Visibility/lifetime handshake for the default path:
+	//  * windowReady:  render thread publishes s_Window; render thread itself acquires it
+	//                  in InitRendererContext. appReady: main thread acquires it before
+	//                  touching App.
+	//  * `running` (atomic release/acquire): main thread stops touching App before it
+	//                  stores false; the render thread acquires false and then resets App
+	//                  and Renderer. Main joins the render thread, so the render thread has
+	//                  fully returned before Window is released.
+	//  * rendererContextCleaned: render thread announces App + Renderer are released;
+	//                  CleanWindow still waits on it before releasing Window.
+	// GLFW calls from the main thread (ShouldClose / MarkShouldClose) are the accepted
+	// RUN-05 architecture debt; this pass does not move window/events off the render thread.
 	int Engine::Start(int argc, char** argv)
 	{
 		using namespace Config::CompileTime;
@@ -179,7 +199,14 @@ namespace ACFT
 		if constexpr (IsRenderThreadUsed())
 		{		
 			ThreadManager::CreateThread(Threads::RENDER, true, Engine::RenderThreadFunc);
-			ThreadManager::DetachThread(Threads::RENDER);
+			if constexpr (IsEventThreadUsed())
+			{
+				// Non-default Event+Render configuration: frozen, keep the old detach path.
+				ThreadManager::DetachThread(Threads::RENDER);
+			}
+			// Default Render-only path: keep RENDER joinable and call JoinThread after
+			// the main loop, so the render thread has fully returned before main resets
+			// Window and the process exits.
 		}
 
 		if constexpr (!IsEventThreadUsed() && !IsRenderThreadUsed())
@@ -216,9 +243,17 @@ namespace ACFT
 				{
 					app->OnRender();
 				}
+				else
+				{
+					// VSync only throttles the render thread, so this loop would otherwise
+					// spin at full speed (RUN-06). A short sleep lowers CPU use without
+					// adding a wake-up handshake: exit is still observed via ShouldClose
+					// and the atomic `running` flag.
+					std::this_thread::sleep_for(std::chrono::milliseconds(1));
+				}
 			}
 
-			running = false;
+			running.store(false, std::memory_order_release);
 		}
 		
 		if constexpr (!IsRenderThreadUsed())
@@ -232,6 +267,13 @@ namespace ACFT
 		}
 		else
 		{
+			if constexpr (IsRenderThreadUsed())
+			{
+				// Join before releasing Window: the render thread signals
+				// rendererContextCleaned only after ReleaseApp + ReleaseRenderer, and
+				// joining additionally waits for its function to return.
+				ThreadManager::JoinThread(Threads::RENDER);
+			}
 			Engine::CleanWindow();
 		}
 		

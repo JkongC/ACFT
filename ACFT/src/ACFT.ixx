@@ -8,6 +8,7 @@ export import Input;
 export import Application;
 export import Layer;
 export import Config;
+export import Event;
 export import Atlas;
 export import Renderer;
 export import Utils;

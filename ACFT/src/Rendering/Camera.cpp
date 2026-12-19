@@ -12,13 +12,10 @@ namespace ACFT
 	Camera::Camera(CameraType type)
 		: m_Type(type)
 	{
-		auto callback = [this](Ref<Event> event) -> void { this->OnEvent(event); };
-		Ref<Camera> self_ref = RefFromThis();
-		auto& event_manager = EventManager::Global();
-		for (auto& type : EventRegistry::GetAllTypes())
-		{
-			event_manager.Subscribe(self_ref, type, callback);
-		}
+		// Cameras do not subscribe to events. The old automatic subscription went through
+		// EnableRefFromThis/RefFromThis(), which is not usable for MakeRef-created objects
+		// (MEM-04) and only registered an empty, never-valid key. Camera::OnEvent is a
+		// no-op today, so removing the subscription changes no behaviour.
 	}
 	
 	OrthographicCamera::OrthographicCamera()

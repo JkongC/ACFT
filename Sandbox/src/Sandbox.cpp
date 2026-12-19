@@ -3,6 +3,9 @@
 #include <Windows.h>
 #endif
 
+#include <atomic>
+#include <mutex>
+
 #include "ACFTEngine.h"
 
 struct Pos
@@ -46,6 +49,11 @@ public:
 		r_Renderer->EnableBlend();
 
 		m_Camera->SetScale(1.0f);
+
+		// Rendering needs an explicitly wired shader and camera since the old
+		// BeginScene(SceneContext) auto-wiring was removed (REN-01).
+		r_Renderer->SetShader(ShaderLib::GetBasicShader());
+		r_Renderer->SetCamera(m_Camera);
 	}
 
 	~MyLayer()
@@ -73,37 +81,44 @@ public:
 		const Ref<EventType>& type = event->GetType();
 		if (type == ACFT::Events::MOUSE_BUTTON)
 		{
-			auto& button = *event->GetInfo<MouseButtonInfo>();
-			if (button.keycode == ACFT::Keys::MOUSE_LEFT && button.pressed == false)
+			if (auto* button = event->GetInfo<MouseButtonInfo>())
 			{
-				//This is to ensure accurate position of the sprite.
-				auto [xpos, ypos] = GetCursorPos(r_Window);
-				auto [cam_x, cam_y] = m_Camera->WindowPosToWorldPos(r_Window,
-					static_cast<float>(xpos), static_cast<float>(ypos));
-				m_SpritePos = { static_cast<float>(cam_x), static_cast<float>(cam_y) };
-				ACFT_LOG_INFO("Sprite moved to pos [x = {0}, y = {1}]!", cam_x, cam_y);
+				if (button->keycode == ACFT::Keys::MOUSE_LEFT && button->pressed == false)
+				{
+					//This is to ensure accurate position of the sprite.
+					auto [xpos, ypos] = GetCursorPos(r_Window);
+					auto [cam_x, cam_y] = m_Camera->WindowPosToWorldPos(r_Window,
+						static_cast<float>(xpos), static_cast<float>(ypos));
+					m_SpritePos = { static_cast<float>(cam_x), static_cast<float>(cam_y) };
+					ACFT_LOG_INFO("Sprite moved to pos [x = {0}, y = {1}]!", cam_x, cam_y);
+				}
 			}
 		}
 		else if (type == ACFT::Events::MOUSE_POS)
 		{
 			static const int DRAG_AREA = 80;
 			
-			auto& pos = *event->GetInfo<MousePosInfo>();
-			if (pos.y <= DRAG_AREA)
+			if (auto* pos = event->GetInfo<MousePosInfo>())
 			{
-				r_Window->SetCursor(CursorType::pointing_hand);
-				r_Window->SetDragAbility(true);
-			}
-			else
-			{
-				r_Window->SetCursor(CursorType::normal);
-				r_Window->SetDragAbility(false);
+				if (pos->y <= DRAG_AREA)
+				{
+					r_Window->SetCursor(CursorType::pointing_hand);
+					r_Window->SetDragAbility(true);
+				}
+				else
+				{
+					r_Window->SetCursor(CursorType::normal);
+					r_Window->SetDragAbility(false);
+				}
 			}
 		}
 	}
 
 	virtual void OnUpdate(float time_step) override
 	{
+		// OnUpdate runs on the main thread, while OnRender (render thread) reads the
+		// same Sprite. The mutex is the minimal synchronization for this state (RUN-02).
+		std::lock_guard<std::mutex> lock(m_SpriteMtx);
 		m_Sprite.AccumulateTime(time_step);
 	}
 
@@ -113,13 +128,16 @@ public:
 
 		r_Renderer->BeginScene();
 
-		r_Renderer->DrawSprite(m_Sprite, m_SpritePos.x, m_SpritePos.y, 150.0f, 150.0f);
+		{
+			std::lock_guard<std::mutex> lock(m_SpriteMtx);
+			r_Renderer->DrawSprite(m_Sprite, m_SpritePos.x, m_SpritePos.y, 150.0f, 150.0f);
+		}
 
 		r_Renderer->EndScene();
 	}
 
 private:
-	LockfreeQueue<Event> m_EventQueue;
+	std::mutex m_SpriteMtx; // Guards m_Sprite between OnUpdate (main) and OnRender (render).
 	Sprite m_Sprite;
 	Ref<Renderer>& r_Renderer;
 	Ref<Window> r_Window;
@@ -143,10 +161,14 @@ public:
 		const Ref<EventType>& type = event->GetType();
 		if (type == ACFT::Events::KEY)
 		{
-			auto& key = *event->GetInfo<KeyInfo>();
-			if (key.keycode == ACFT::Keys::ESCAPE && !key.pressed)
+			if (auto* key = event->GetInfo<KeyInfo>())
 			{
-				m_Running = false;
+				if (key->keycode == ACFT::Keys::ESCAPE && !key->pressed)
+				{
+					// Event callbacks run on the render thread; OnUpdate/OnRender run on
+					// the main/render threads respectively (RUN-02).
+					m_Running.store(false, std::memory_order_release);
+				}
 			}
 		}
 	}
@@ -154,13 +176,18 @@ public:
 	virtual void OnUpdate(float time_step) override
 	{
 		m_Layers->OnUpdate(time_step);
-		if (!m_Running)
+
+		// TimestepTask is move-only and operator bool means "can still be resumed".
+		// Resume the fade once per update while it still has pending frames; never
+		// resume it after completion (COR-01). Its destructor destroys the frame in
+		// either case.
+		if (!m_Running.load(std::memory_order_acquire) && m_ShutdownProc)
 			m_ShutdownProc(time_step);
 	}
 
 	virtual void OnRender() override
 	{
-		if (!m_Running)
+		if (!m_Running.load(std::memory_order_acquire))
 			r_Window->SetOpacity(m_WindowOpacity.load(std::memory_order_relaxed));
 		m_Layers->OnRender();
 	}
@@ -180,7 +207,9 @@ public:
 private:
 	Ref<Window> r_Window;
 	Ref<LayerStack> m_Layers;
-	bool m_Running = true;
+	// Written by the render thread's event callback, read by main (OnUpdate) and the
+	// render thread (OnRender): atomic release/acquire (RUN-02).
+	std::atomic<bool> m_Running = true;
 	std::atomic<float> m_WindowOpacity = 1.0f;
 	Coroutine::TimestepTask<void> m_ShutdownProc = ShutdownProc();
 };
@@ -216,5 +245,3 @@ int main(int argc, char** argv)
 	return ACFT::Engine::Start(argc, argv);
 }
 #endif
-
-

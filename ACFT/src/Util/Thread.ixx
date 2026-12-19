@@ -4,7 +4,9 @@ import <thread>;
 import <functional>;
 import <unordered_map>;
 import <string>;
+import <string_view>;
 import <mutex>;
+import <atomic>;
 
 import Types;
 
@@ -24,11 +26,16 @@ namespace ACFT
 		Thread(bool immediate_start, const std::function<void()>& thread_func);
 
 	private:
-		std::thread m_Thread;
-		std::atomic<bool> m_Detached = false;
-		std::condition_variable m_StartCV;
-		std::mutex m_Mtx;
+		// All state below is only touched by ThreadManager under ThreadManager::s_Mtx
+		// (or by the constructor before the Thread is published into s_Threads).
+		// The worker thread never captures/dereferences this Thread object: it only
+		// owns a copy of m_Func. That makes removing/destroying a detached or
+		// not-yet-started Thread record safe.
+		std::function<void()> m_Func;
 		bool m_Started = false;
+		std::atomic<bool> m_Detached = false;
+		std::thread::id m_Id{};
+		std::thread m_Thread;
 	};
 
 	export class ThreadManager
@@ -50,8 +57,6 @@ namespace ACFT
 		ThreadManager() = default;
 		ThreadManager(const ThreadManager&) = delete;
 		ThreadManager& operator=(const ThreadManager&) = delete;
-
-		static Scope<Thread>& GetThread(const std::string_view& thread_name);
 
 	private:
 		static inline std::unordered_map<std::string, Scope<Thread>, StringHashFunc, EqualFunc> s_Threads;

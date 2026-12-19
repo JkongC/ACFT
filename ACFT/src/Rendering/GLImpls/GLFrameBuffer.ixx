@@ -13,6 +13,10 @@ namespace GLImplementations
 	{
 	public:
 		GLFrameBuffer(int width, int height);
+		GLFrameBuffer(const GLFrameBuffer&) = delete;
+		GLFrameBuffer& operator=(const GLFrameBuffer&) = delete;
+		GLFrameBuffer(GLFrameBuffer&& other) noexcept;
+		GLFrameBuffer& operator=(GLFrameBuffer&& other) noexcept;
 		~GLFrameBuffer();
 
 		void Bind();
@@ -24,8 +28,11 @@ namespace GLImplementations
 		GLuint GetTexture() const { return m_TextureID; }
 
 	private:
-		GLuint m_ID;
-		GLuint m_RenderBufferID;
-		GLuint m_TextureID;
+		void Release() noexcept;
+
+	private:
+		GLuint m_ID{ 0 };
+		GLuint m_RenderBufferID{ 0 };
+		GLuint m_TextureID{ 0 };
 	};
 }

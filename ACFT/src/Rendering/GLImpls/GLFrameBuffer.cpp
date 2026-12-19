@@ -3,6 +3,8 @@ module;
 #include <glew.h>
 #include <glfw3.h>
 
+#include <utility>
+
 module Renderer:GLFrameBuffer;
 
 import Log;
@@ -39,11 +41,49 @@ namespace GLImplementations
 		glBindRenderbuffer(GL_RENDERBUFFER, 0);
 	}
 
+	GLFrameBuffer::GLFrameBuffer(GLFrameBuffer&& other) noexcept
+		: m_ID(std::exchange(other.m_ID, 0))
+		, m_RenderBufferID(std::exchange(other.m_RenderBufferID, 0))
+		, m_TextureID(std::exchange(other.m_TextureID, 0))
+	{
+	}
+
+	GLFrameBuffer& GLFrameBuffer::operator=(GLFrameBuffer&& other) noexcept
+	{
+		if (this != &other)
+		{
+			Release();
+
+			m_ID = std::exchange(other.m_ID, 0);
+			m_RenderBufferID = std::exchange(other.m_RenderBufferID, 0);
+			m_TextureID = std::exchange(other.m_TextureID, 0);
+		}
+
+		return *this;
+	}
+
 	GLFrameBuffer::~GLFrameBuffer()
 	{
-		GLCall(glDeleteTextures(1, &m_TextureID));
-		GLCall(glDeleteRenderbuffers(1, &m_RenderBufferID));
-		GLCall(glDeleteFramebuffers(1, &m_ID));
+		Release();
+	}
+
+	void GLFrameBuffer::Release() noexcept
+	{
+		if (m_TextureID != 0)
+		{
+			GLCall(glDeleteTextures(1, &m_TextureID));
+			m_TextureID = 0;
+		}
+		if (m_RenderBufferID != 0)
+		{
+			GLCall(glDeleteRenderbuffers(1, &m_RenderBufferID));
+			m_RenderBufferID = 0;
+		}
+		if (m_ID != 0)
+		{
+			GLCall(glDeleteFramebuffers(1, &m_ID));
+			m_ID = 0;
+		}
 	}
 
 	void GLFrameBuffer::Bind()
