@@ -1,9 +1,9 @@
 # ACFT 问题与状态
 
-> 类型：常驻 · 状态 ｜ 最近核对：`render_dev` @ `7a670fc`，2026-12-20（Asia/Shanghai）
+> 类型：常驻 · 状态 ｜ 最近核对：`render_dev` @ `16f905f`，2026-12-20（Asia/Shanghai）
 > 用法：ID 是稳定引用，不换号。状态取值：`resolved`（已验证或已不在验收构建）、`partial`（主要部分已做，边界仍在）、`open`（未修）、`known debt`（已接受暂不修）、`frozen`（明确冻结/未接线）。
-> 原始证据统一见[审阅快照的完整问题清单](reviews/2026-12-19.md#findings)，首轮执行见[执行记录](reviews/2026-12-19-execution.md)，2026-12-19 后续见[后续执行快照](reviews/2026-12-19-followup.md#summary)与[鼠标复验补记](reviews/2026-12-19-mouse.md#summary)，2026-12-20 见[渲染健壮性执行快照](reviews/2026-12-20-render-robustness.md#summary)与[事件信息与输入语义执行快照](reviews/2026-12-20-event-api.md#summary)。问题不重复展开长证据。
-> [返回文档入口](README.md) · [文档约定](conventions.md) · [当前架构](architecture.md) · [最近计划](plans/2026-12-20-event-api.md)
+> 原始证据统一见[审阅快照的完整问题清单](reviews/2026-12-19.md#findings)，首轮执行见[执行记录](reviews/2026-12-19-execution.md)，2026-12-19 后续见[后续执行快照](reviews/2026-12-19-followup.md#summary)与[鼠标复验补记](reviews/2026-12-19-mouse.md#summary)，2026-12-20 见[渲染健壮性执行快照](reviews/2026-12-20-render-robustness.md#summary)、[事件信息与输入语义执行快照](reviews/2026-12-20-event-api.md#summary)与[序列化与缓冲区安全执行快照](reviews/2026-12-20-serialization.md#summary)。问题不重复展开长证据。
+> [返回文档入口](README.md) · [文档约定](conventions.md) · [当前架构](architecture.md) · [最近计划](plans/2026-12-20-serialization.md)
 
 <a id="active"></a>
 ## 仍需关注（open / partial / known debt）
@@ -22,7 +22,6 @@
 | REN-06 | S2 | open | `PerspectiveCamera` 半成品（未 override 纯虚 `OnEvent` 等）；`OrthographicCamera` 只在 scale=1、无旋转等简单情形验证。 |
 | REN-08 | S2 | partial | Image/Atlas/GLTexture 的移动、空数据、RGBA 约束已修；多行 UV 与非 RGBA 转换仍留给后续。 |
 | REN-11 | S2 | open | 无深度测试/剔除/MSAA，DPI、快速 resize 等按原样保留；仅验证单窗口 scale=1 2D。 |
-| SER-01 | S2 | open | `.ado` 无魔数/版本/校验，短读与损坏文件处理弱；当前只保证 16 字节 `Pos` 兼容路径。 |
 | GEN-01 | S2 | partial | Optional/TypeInfo 等未用工具有的问题已随删除消失；Timer 内部 trait、ScopedTimer 的空函数等问题仍在。 |
 | GEN-02 | S2 | open | UUID 偏弱且非线程安全；本轮未改。 |
 | GEN-04 | S3 | open | 日志/配置/FPS/UUID 的细节约定未改（FATAL 不终止、Dist 无日志、FPS 默认不可见等）。 |
@@ -62,6 +61,7 @@
 | REN-09 | S2 | Sprite 零间隔死循环、Scope 重载 UAF、旧帧残留、空帧异常已修。 |
 | REN-10 | S1 | GL 资源移动/析构/销毁顺序已修（`GLShader` 析构、`VAO` 先于 VBO 等）。 |
 | REN-12 | S2 | 标准光标按窗口/类型缓存并析构释放；无边框拖窗仍未启用。 |
+| SER-01 | S2 | **2026-12-20**：`.ado` 格式不变；`ObjDataFile::Open` 失败返回 null，`ReadObj` 校验头/剩余长度/短读/超大长度；`Buffer` 改偏移+memcpy、禁 copy/move、越界 sticky `HasReadError`；`Deserialize` 对 null/坏记录回退空 `DataProvider`；自测 Release 15 项、Debug 全通过，重启读回实机验证（见[本轮快照](reviews/2026-12-20-serialization.md#summary)）。 |
 
 <a id="frozen"></a>
 ## 冻结（frozen）

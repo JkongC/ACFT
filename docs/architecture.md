@@ -1,8 +1,8 @@
 # ACFT 架构与运行事实
 
-> 类型：常驻 · 事实 ｜ 最近核对：`render_dev` @ `7a670fc`，2026-12-20（Asia/Shanghai）
-> 范围：Windows + MSVC v145 + C++23 命名模块，默认 `ACFT_RENDER_THREAD`（Render-only）路径。问题状态见 [issues.md](issues.md)，证据见[审阅快照](reviews/2026-12-19.md)、[2026-12-19 后续执行](reviews/2026-12-19-followup.md)、[鼠标复验补记](reviews/2026-12-19-mouse.md)、[2026-12-20 渲染健壮性执行](reviews/2026-12-20-render-robustness.md)与[事件信息与输入语义执行](reviews/2026-12-20-event-api.md)。
-> [返回文档入口](README.md) · [文档约定](conventions.md) · [问题与状态](issues.md) · [最近计划](plans/2026-12-20-event-api.md)
+> 类型：常驻 · 事实 ｜ 最近核对：`render_dev` @ `16f905f`，2026-12-20（Asia/Shanghai）
+> 范围：Windows + MSVC v145 + C++23 命名模块，默认 `ACFT_RENDER_THREAD`（Render-only）路径。问题状态见 [issues.md](issues.md)，证据见[审阅快照](reviews/2026-12-19.md)、[2026-12-19 后续执行](reviews/2026-12-19-followup.md)、[鼠标复验补记](reviews/2026-12-19-mouse.md)、[2026-12-20 渲染健壮性执行](reviews/2026-12-20-render-robustness.md)、[事件信息与输入语义执行](reviews/2026-12-20-event-api.md)与[序列化与缓冲区安全执行](reviews/2026-12-20-serialization.md)。
+> [返回文档入口](README.md) · [文档约定](conventions.md) · [问题与状态](issues.md) · [最近计划](plans/2026-12-20-serialization.md)
 
 <a id="position"></a>
 ## 定位与支持边界
@@ -42,7 +42,7 @@
 | 窗口 | [Window.ixx](../ACFT/src/Rendering/Window.ixx)、[Window.cpp](../ACFT/src/Rendering/Window.cpp)、[OpenGLWindow.ixx](../ACFT/src/Rendering/GLImpls/OpenGLWindow.ixx)、[OpenGLWindow.cpp](../ACFT/src/Rendering/GLImpls/OpenGLWindow.cpp) | 窗口抽象、用户区域、GLFW 回调、缓存标准光标、透明度 |
 | 资源与几何 | [Image.ixx](../ACFT/src/Rendering/Image.ixx)、[Atlas.ixx](../ACFT/src/Rendering/Atlas.ixx)、[Sprite.ixx](../ACFT/src/Rendering/Sprite.ixx)、[GLTexture.ixx](../ACFT/src/Rendering/GLImpls/GLTexture.ixx)、[Tesselator.ixx](../ACFT/src/Rendering/Tesselator.ixx)、[Vertex.ixx](../ACFT/src/Rendering/Vertex.ixx)、[Camera.ixx](../ACFT/src/Rendering/Camera.ixx)、[Shader.ixx](../ACFT/src/Rendering/Shader.ixx) | 图集/精灵动画、着色器、相机、顶点/图元；当前只有基本路径有验证 |
 | 内存/工具 | [Memory.ixx](../ACFT/src/Util/Memory.ixx)、[ObjectPool.ixx](../ACFT/src/Util/ObjectPool.ixx)、[LockfreeQueue.ixx](../ACFT/src/Util/LockfreeQueue.ixx)、[Buffer.ixx](../ACFT/src/Util/Buffer.ixx)、[TemplateHelper](../ACFT/src/Util/TemplateHelper/Type.ixx) | `Ref` 强引用、`Scope` 唯一所有权、`View` 弱引用；事件池/队列等（验证边界见 issues） |
-| 序列化/协程 | [Serialization.ixx](../ACFT/src/Serialization/Serialization.ixx)、[DataFormat.cpp](../ACFT/src/Serialization/DataFormat.cpp)、[Codec.ixx](../ACFT/src/Serialization/Codec.ixx)、[CoTask.ixx](../ACFT/src/Coroutine/CoTask.ixx) | `.ado` 裸字节格式；只保留修复后的 `TimestepTask<void>`（Sandbox 渐隐使用） |
+| 序列化/协程 | [Serialization.ixx](../ACFT/src/Serialization/Serialization.ixx)、[DataFormat.cpp](../ACFT/src/Serialization/DataFormat.cpp)、[Codec.ixx](../ACFT/src/Serialization/Codec.ixx)、[Buffer.ixx](../ACFT/src/Util/Buffer.ixx)、[CoTask.ixx](../ACFT/src/Coroutine/CoTask.ixx) | `.ado` 长度前缀裸字节格式及读边界检查；只保留修复后的 `TimestepTask<void>`（Sandbox 渐隐使用） |
 | 冻结/草稿 | `ACFT/src/UI/**`、`ACFT/src/Maths/**`、`RenderPipeline.ixx`、`FrameBuffer.ixx`、`Particle.*`、`PhysicsComponents.ixx` | 源码保留；不参与 ACFT 构建或未接线，不作为现有功能 |
 
 `ACFT.ixx` 当前导出（`export import`）：`Base.entt`、`Types`、`Log`、`Input`、`Application`、`Layer`、`Config`、`Event`、`Atlas`、`Renderer`、`Utils`、`Timer`、`FPSProfiler`、`ACFT.Serialization`、`ACFT.CoTask`。
@@ -74,6 +74,13 @@
 - 主要所有者：`Engine::s_App` 持 Application，`Engine::s_Window` 持 Window；`LayerStack` 持 Layer；`MyLayer` 持自己的 `Ref<Window>`、`Ref<Renderer>`、相机与 Sprite；`Renderer` 持 Window、`m_RenderContext` 的相机/shader 及 GL 资源缓存；`ShaderLib` 持 Shader；事件订阅 key 为弱 View。
 - `ObjectPool`（事件池 1000 槽）、`LockfreeQueue`、`VectorRef`、`Buffer` 保留；其未修边界（如 Pool/LockfreeQueue 回收、ObjectPool 指针边界）仍见 [issues.md](issues.md)。
 
+<a id="serialization"></a>
+## 序列化与存档
+
+- `.ado` 记录格式仍为 `[size_t len][bytes]`（本机 64 位为 8 字节长度头），无魔数/版本/校验/记录数；`PLAIN_CODEC<T>` 直接写 `sizeof(T)` 原始字节，只适用于同 ABI、无 padding 的 trivially-copyable POD（当前 `Pos` 为两个 float）。没有升级格式。
+- `ObjDataFile::Open` 在目录/文件创建或打开失败时返回 `nullptr`（对象仍有 `IsOpen()`）；`ReadObj` 校验完整长度头、文件剩余字节、`streamsize` 上限与短读，失败记日志返回 `nullptr`；`WriteObj` 检查流/buffer 有效性；`Clear` 关闭旧流、清状态、以 trunc 重新打开并定位 0。`IsReadable` 要求流已打开且非 bad 后 `peek()!=EOF`。
+- `Buffer` 用字节偏移 + `std::memcpy` 读写，禁 copy/move；`ReadRaw` 越界设置 sticky `HasReadError`、游标不动并返回 `T{}`；`Deserialize` 在文件为空、`ReadObj` 返回空或 `HasReadError` 时返回空 `DataProvider`，因此调用方的 `.Or(default)` 生效。`Serialize` 对 null 文件或空编码结果记日志并返回。Sandbox 的 `LoadPos`/`SavePos` 使用这套 `PLAIN_CODEC<Pos>` 路径。
+
 <a id="sandbox"></a>
 ## Sandbox 端到端
 
@@ -87,3 +94,4 @@
 - 真实系统鼠标复验（阶段 3 后的左键点击、顶部 80px 手形光标、保存/重启）已由[鼠标复验补记](reviews/2026-12-19-mouse.md#summary)确认通过；其余未验证边界与全部未修项见 [issues.md](issues.md#unverified)。不要把未验证项当作通过。
 - 2026-12-20 批次：REN-05（shader）、REN-07（Vertex 布局）、RUN-07（退出期引用）的修改、自测与最终 clean Rebuild 见[渲染健壮性执行快照](reviews/2026-12-20-render-robustness.md#summary)。
 - 2026-12-20 事件批次：EVT-04（事件信息 API）与 EVT-05（`InputAction`）的修改、自测与最终回归见[事件信息与输入语义执行快照](reviews/2026-12-20-event-api.md#summary)。
+- 2026-12-20 序列化批次：SER-01（`.ado` 读边界、`Buffer`、`Deserialize` 失败回退）的修改、自测与最终回归见[序列化与缓冲区安全执行快照](reviews/2026-12-20-serialization.md#summary)。
