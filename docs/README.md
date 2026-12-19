@@ -6,12 +6,12 @@
 
 - 记录日期：2026-12-19（Asia/Shanghai）
 - 代码基线：分支 `render_dev`，`ee2971b`（本轮后续整理提交；前序整理提交 `62b916b`，原审阅基线 `6ce6db6`）
-- 最新记录：[后续执行快照](reviews/2026-12-19-followup.md#summary)；此前有[提交记录](reviews/2026-12-19-commit.md#summary)与[执行记录](reviews/2026-12-19-execution.md#summary)
+- 最新记录：[鼠标复验补记](reviews/2026-12-19-mouse.md#summary)；此前有[后续执行快照](reviews/2026-12-19-followup.md#summary)、[提交记录](reviews/2026-12-19-commit.md#summary)与[执行记录](reviews/2026-12-19-execution.md#summary)
 - 构建：VS 18 / v145 下 Release 与 Debug 均 clean Rebuild 通过（0 error / 0 warning）；[build.bat](../build.bat) 默认使用 `--cc=msc-v145 vs2022`
-- 运行：默认 Release Sandbox 启动、六帧动画、ESC 退出、保存与重启恢复已实测；阶段 3 后的真实鼠标点击与顶部 80px 手形光标仍需真实鼠标复验
+- 运行：默认 Release Sandbox 启动、六帧动画、真实系统鼠标左键点击移动、顶部 80px 手形光标、ESC 退出、保存与重启恢复均已实测
 - 验收边界：只验收 Windows + MSVC + 默认 `ACFT_RENDER_THREAD`；UI/Maths 源码保留但不参与构建；GLFW 跨线程仍是 `RUN-05` 已知架构债
 - 本轮修复：`EVT-02`、`REN-02`、`REN-03` 已修并自测通过；其余状态以 [issues.md](issues.md) 为准
-- 文档状态：已按[拆分方案](reviews/2026-12-19-doc-split.md)拆出常驻文档；[plan.md](plan.md) 只剩真实鼠标复验待确认
+- 文档状态：已按[拆分方案](reviews/2026-12-19-doc-split.md)拆出常驻文档；[plan.md](plan.md) 本批工作已全部完成
 
 ## 一句话理解
 
@@ -32,8 +32,9 @@ Renderer → OpenGLRenderer → Window(OpenGLWindow) + Camera / ShaderLib / Atla
 
 - 原清理轮：见[执行记录](reviews/2026-12-19-execution.md#verification)，含 Release/Debug clean build、默认 Sandbox 的启动/点击/退出/保存恢复与 `Ref`/`Scope`/`View` 153 checks。
 - 本轮：见[后续执行快照](reviews/2026-12-19-followup.md#verification)，含 build.bat、EVT-02/REN-02/REN-03 自测与最终 clean Rebuild。
+- 鼠标复验：见[鼠标复验补记](reviews/2026-12-19-mouse.md#summary)，确认真实系统鼠标点击移动、顶部 80px 手形光标及保存/重启。
 - 复核命令、数据目录与配置边界见[架构事实](architecture.md#build)。
-- 未验证项见 [issues.md 的未验证清单](issues.md#unverified)；待复验的真实鼠标项不算通过。
+- 未验证项见 [issues.md 的未验证清单](issues.md#unverified)。
 
 ## 文档地图
 
@@ -44,6 +45,7 @@ Renderer → OpenGLRenderer → Window(OpenGLWindow) + Camera / ShaderLib / Atla
 | [plan.md](plan.md) | 常驻 · 计划 | 本轮接受的工作、验收与剩余复验 |
 | [conventions.md](conventions.md) | 常驻 · 规则 | 文档类型、命名、引用与维护流程 |
 | [reviews/2026-12-19-followup.md](reviews/2026-12-19-followup.md) | 快照 · 本轮后续执行 | 文档拆分、build.bat、EVT-02/REN-02/REN-03 与验证 |
+| [reviews/2026-12-19-mouse.md](reviews/2026-12-19-mouse.md) | 快照 · 鼠标复验 | 真实系统鼠标点击、顶部 80px 手形光标、保存/重启 |
 
 ## 历史快照索引
 
@@ -55,6 +57,7 @@ Renderer → OpenGLRenderer → Window(OpenGLWindow) + Camera / ShaderLib / Atla
 | 2026-12-19 | [文档拆分方案](reviews/2026-12-19-doc-split.md) | 拆分方案原文（本轮已按其执行） |
 | 2026-12-19 | [提交记录](reviews/2026-12-19-commit.md) | 整理工作树提交为 `62b916b`（代码）与 `7e98192`（文档） |
 | 2026-12-19 | [后续执行快照](reviews/2026-12-19-followup.md) | 本轮文档拆分、构建脚本、EVT-02、REN-02/REN-03 与复验结果 |
+| 2026-12-19 | [鼠标复验补记](reviews/2026-12-19-mouse.md) | 开启系统输入后的真实鼠标点击、顶部手形光标与保存/重启复验 |
 
 下一步：见 [plan.md](plan.md)；待决定/待修项的完整状态见 [issues.md](issues.md)。
 历史快照只作证据，不改写结论；文档维护规则见[文档约定](conventions.md)。

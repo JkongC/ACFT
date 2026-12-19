@@ -2,7 +2,7 @@
 
 > 类型：常驻 · 状态 ｜ 最近核对：`render_dev` @ `ee2971b`，2026-12-19（Asia/Shanghai）
 > 用法：ID 是稳定引用，不换号。状态取值：`resolved`（已验证或已不在验收构建）、`partial`（主要部分已做，边界仍在）、`open`（未修）、`known debt`（已接受暂不修）、`frozen`（明确冻结/未接线）。
-> 原始证据统一见[审阅快照的完整问题清单](reviews/2026-12-19.md#findings)，首轮执行见[执行记录](reviews/2026-12-19-execution.md)，本轮变化见[后续执行快照](reviews/2026-12-19-followup.md#summary)。问题不重复展开长证据。
+> 原始证据统一见[审阅快照的完整问题清单](reviews/2026-12-19.md#findings)，首轮执行见[执行记录](reviews/2026-12-19-execution.md)，本轮变化见[后续执行快照](reviews/2026-12-19-followup.md#summary)，鼠标补验见[鼠标复验补记](reviews/2026-12-19-mouse.md#summary)。问题不重复展开长证据。
 > [返回文档入口](README.md) · [文档约定](conventions.md) · [当前架构](architecture.md) · [下一批计划](plan.md)
 
 <a id="active"></a>
@@ -79,7 +79,7 @@
 <a id="unverified"></a>
 ## 未验证 / 待复验
 
-- **阶段 3 后的真实鼠标左键点击、顶部 80px 手形光标**：本轮未复验。当前会话 `cua.systemInput=false`，不能移动系统光标发送真实鼠标输入；用户光标也不在 Sandbox 窗口上。输入/点击路径本轮未改，原证据仍以[执行记录](reviews/2026-12-19-execution.md#verification)为准，但不要把本项当作已通过。
+- **已补验**：阶段 3 后的真实系统鼠标左键点击（日志 `Sprite moved to pos [x = 811, y = 550]!`、截图位置一致、退出后存档与重启恢复一致）和顶部 80px 手形光标均已通过，见[鼠标复验补记](reviews/2026-12-19-mouse.md#summary)；不再待复验。
 - **Debug GUI**：本轮已确认 Debug Sandbox 进程存活、`MainWindowTitle=Sandbox`、`Responding=True`，并输出 `OpenGL Version: 4.6.0 NVIDIA 581.94`；由于 CUA 对新 exe 路径的访问批准未获响应，未取得 Debug 窗口截图，也未在 Debug 窗口内做交互。Debug 构建的 EVT/REN 自测在无此限制下已运行并通过。
-- 其余未验证边界保持[执行记录](reviews/2026-12-19-execution.md#verification)所列：没有 sanitizer/长时压力；Dist、Event-only、无线程配置未构建；FBO/非 Sandbox 路径未实际执行；未做精确毫秒帧间隔测量；未验证顶部光标视觉变化（本轮同样未做）。
+- 其余未验证边界保持[执行记录](reviews/2026-12-19-execution.md#verification)所列：没有 sanitizer/长时压力；Dist、Event-only、无线程配置未构建；FBO/非 Sandbox 路径未实际执行；未做精确毫秒帧间隔测量。
 - 可重现性提醒：`data/` 不在 postbuild 中；Debug 输出目录需要自行准备 `data/pos_data.ado` 才能走 SavePos/LoadPos 的自定义路径（缺失时读取失败会走默认位置，不应作为已验证）。

@@ -1,7 +1,7 @@
 # ACFT 架构与运行事实
 
 > 类型：常驻 · 事实 ｜ 最近核对：`render_dev` @ `ee2971b`，2026-12-19（Asia/Shanghai）
-> 范围：Windows + MSVC v145 + C++23 命名模块，默认 `ACFT_RENDER_THREAD`（Render-only）路径。问题状态见 [issues.md](issues.md)，证据见[审阅快照](reviews/2026-12-19.md)与[后续执行快照](reviews/2026-12-19-followup.md)。
+> 范围：Windows + MSVC v145 + C++23 命名模块，默认 `ACFT_RENDER_THREAD`（Render-only）路径。问题状态见 [issues.md](issues.md)，证据见[审阅快照](reviews/2026-12-19.md)、[后续执行快照](reviews/2026-12-19-followup.md)与[鼠标复验补记](reviews/2026-12-19-mouse.md)。
 > [返回文档入口](README.md) · [文档约定](conventions.md) · [问题与状态](issues.md) · [下一批计划](plan.md)
 
 <a id="position"></a>
@@ -84,4 +84,4 @@
 
 - 原整理轮：构建、默认 Sandbox 的启动/六帧/点击/ESC/保存恢复、Ref/Scope/View 验证见[执行记录](reviews/2026-12-19-execution.md#verification)，原文冻结见[审阅快照](reviews/2026-12-19.md)。
 - 本轮（2026-12-19 后续）：文档拆分、build.bat、EVT-02/REN-02/REN-03 的修改与自测、复验边界见[后续执行快照](reviews/2026-12-19-followup.md#summary)。
-- 当前未完成的手工复验（阶段 3 后的真实鼠标点击、顶部手形光标）及全部未修项见 [issues.md](issues.md#unverified)。不要把未验证项当作通过。
+- 真实系统鼠标复验（阶段 3 后的左键点击、顶部 80px 手形光标、保存/重启）已由[鼠标复验补记](reviews/2026-12-19-mouse.md#summary)确认通过；其余未验证边界与全部未修项见 [issues.md](issues.md#unverified)。不要把未验证项当作通过。

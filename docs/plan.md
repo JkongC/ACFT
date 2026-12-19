@@ -1,6 +1,6 @@
 # ACFT 下一批整理计划
 
-> 类型：常驻 · 计划（实现完成，待真实鼠标复验） ｜ 最近核对：`render_dev` @ `ee2971b`，2026-12-19（Asia/Shanghai）
+> 类型：常驻 · 计划（已完成） ｜ 最近核对：`render_dev` @ `ee2971b`，2026-12-19（Asia/Shanghai）
 > 来源：项目所有者于 2026-12-19 接受“文档拆分 → 收尾验证 → 下一批代码工作（EVT-02、REN-02、REN-03）”。当前事实见 [architecture.md](architecture.md)，问题状态见 [issues.md](issues.md)。
 > [返回文档入口](README.md) · [文档约定](conventions.md) · [文档拆分方案](reviews/2026-12-19-doc-split.md) · [执行记录](reviews/2026-12-19-execution.md)
 
@@ -19,7 +19,7 @@
 - [x] `architecture.md`、`issues.md`、本计划存在；`README.md` 保持 1～2 屏入口；旧快照的结论、编号、证据不改写。
 - [x] 新的 `build.bat` 能生成 v145 工程；无需再手工拼 `--cc=msc-v145`。
 - [x] Debug 配置能启动（进程存活、窗口标题 `Sandbox`、`Responding=True`、OpenGL 日志正常；未取得 Debug 截图/交互）。
-- [ ] 需真实鼠标复验：阶段 3 后的实际鼠标左键点击仍可移动精灵；鼠标进入顶部 80px 显示手形光标、离开恢复。本轮因 `cua.systemInput=false` 未能自动完成。
+- [x] 真实系统鼠标复验：阶段 3 后的实际鼠标左键点击仍可移动精灵；鼠标进入顶部 80px 显示手形光标、离开恢复（[鼠标复验补记](reviews/2026-12-19-mouse.md#summary)）。
 - [x] EVT-02：订阅/退订与分发不数据竞争；分发快照在锁外执行；回调中可以订阅/退订/再次分发而不死锁（Debug/Release 自测通过）。
 - [x] REN-02：绘制顺序等于调用顺序，不同纹理的精灵不会错采最后绑定的纹理；不再保留“伪批处理”的无序跨调用 flush。
 - [x] REN-03：VBO 容量以字节计并与 EBO 索引覆盖一致；`square` 容量达到 `defaultPrimitivePerDraw` 个图元；point/line/triangle/square/cube/triangle_fan 使用各自的绘制模式与正确索引数（六图元容量边界自测无 GL 错误）。
@@ -41,7 +41,7 @@
 | 步骤 | 状态 |
 |---|---|
 | 文档拆分 | 已完成，见[后续执行快照](reviews/2026-12-19-followup.md#docs) |
-| build.bat 与收尾验证 | 部分完成：build.bat 与 Debug 启动已验证；真实鼠标点击与顶部光标待所有者复验 |
+| build.bat 与收尾验证 | 已完成：build.bat、Debug 启动、真实系统鼠标点击与顶部手形光标均已复验 |
 | EVT-02 | 已完成，Debug/Release 自测 5 项通过 |
 | REN-02 / REN-03 | 已完成，Debug/Release 自测 9 项通过 |
 | 回归、快照与提交 | 回归与快照完成；代码提交与随后文档提交见[后续执行快照](reviews/2026-12-19-followup.md#commits) |
