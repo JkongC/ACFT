@@ -1,0 +1,87 @@
+# ACFT 架构与运行事实
+
+> 类型：常驻 · 事实 ｜ 最近核对：`render_dev` @ `ee2971b`，2026-12-19（Asia/Shanghai）
+> 范围：Windows + MSVC v145 + C++23 命名模块，默认 `ACFT_RENDER_THREAD`（Render-only）路径。问题状态见 [issues.md](issues.md)，证据见[审阅快照](reviews/2026-12-19.md)与[后续执行快照](reviews/2026-12-19-followup.md)。
+> [返回文档入口](README.md) · [文档约定](conventions.md) · [问题与状态](issues.md) · [下一批计划](plan.md)
+
+<a id="position"></a>
+## 定位与支持边界
+
+- ACFT 是个人自研的 C++23 游戏引擎原型；当前可演示的业务是 [Sandbox.cpp](../Sandbox/src/Sandbox.cpp) 里的 2D 精灵。默认窗口名与日志名分别由 Sandbox、Logger 设置；项目最初是否为 Minecraft 类游戏没有文档确认。
+- **只验收** Windows + MSVC v145 + 默认 `ACFT_RENDER_THREAD`（`ACFT_EVENT_THREAD` 未定义）。其它编译期线程组合仍冻结，不能当作可用配置。
+- `ACFT/src/UI/**` 与 `ACFT/src/Maths/**` 源码保留但从 ACFT 工程排除，不承诺可编译。`RenderPipeline`、`FrameBuffer`、`Particle`、`PhysicsComponents` 等未接线/半成品也不属于现有功能。
+
+<a id="build"></a>
+## 构建、产物与运行
+
+- [premake5.lua](../premake5.lua) 定义 workspace `ACFT`、配置 `Dist/Release/Debug`、x64、C++23；生成静态库 `ACFT` 与 `Sandbox`。`.sln`、`.vcxproj` 等是 `.gitignore` 中的生成物。
+- [build.bat](../build.bat) 只负责生成工程：`call premake5 --cc=msc-v145 vs2022`，随后 `PAUSE`；不负责编译。生成的工程使用 `PlatformToolset v145`。
+- 实际构建（本机）：`MSBuild ACFT.sln /t:Rebuild /p:Configuration=Release|Debug /p:Platform=x64 /m`。产物为 `bin/<cfg>-windows-x86_64/ACFT/ACFT.lib` 与 `bin/<cfg>-windows-x86_64/Sandbox/Sandbox.exe`。
+- 运行资源按当前工作目录相对查找，通常以 `bin/<cfg>-windows-x86_64/Sandbox` 为 CWD。postbuild 复制 `lib/*.dll`、`resources/imgs`、`resources/shaders`（目录当前为空，basic shader 内嵌在代码中）；**不复制 `data/`**。需要 SavePos/LoadPos 的验证要先准备输出目录的 `data/pos_data.ado`。
+- 宏：`ACFT_ENABLE_LOG` 只在 Debug/Release；`ACFT_DEBUG` 只在 Debug。只有 `Config-Thread.ixx` 定义了 `ACFT_RENDER_THREAD`，没有定义 `ACFT_EVENT_THREAD`；因此默认 `IsRenderThreadUsed()==true`、`IsEventThreadUsed()==false`。
+
+<a id="threads"></a>
+## 默认线程、启动与关闭
+
+- 主线程：初始化 Logger/Config 后启动 RENDER 线程，等待 `appReady`，循环 `OnUpdate(timer.GetElapsedAndFlush())`（`time_step` 为毫秒 float），每轮 `sleep_for(1ms)`（RUN-06 的临时降 CPU，不是固定步长）。窗口的 `ShouldClose` 由主线程读取，`running` 为原子 release/acquire。
+- 渲染线程：`InitWindow`（GLFW 窗口、GL 上下文、GLEW、回调；`glfwPollEvents` 在循环中）→ `InitRendererContext`（`Renderer::Init`、`ShaderLib::Init`）→ `InitApp`。`OnRender` 与事件回调都在渲染线程；`ACFT_ENABLE_LOG` 下启动日志为 `OpenGL Version: 4.6.0 NVIDIA 581.94`（本机样本）。
+- 关闭：ESC 由渲染线程事件回调把 `MyApp::m_Running=atomic(false)`；主线程在 `OnUpdate` 推进约 400ms 渐隐协程并 `MarkShouldClose`；主循环退出、置 `running=false`、`JoinThread(RENDER)`，渲染线程 `ReleaseApp` → `ReleaseRenderer` 后主线程再释放 Window，确保 `MyLayer::SavePos` 执行。
+- `RUN-05` 是已接受的 S1 架构债：GLFW 窗口/事件/GL 上下文仍在渲染线程，按决策不迁回主线程，只保证本机默认路径的实测结果。
+- Syntax 之外不要依赖其它线程配置：Event-only 分支没有 `InitApp`，无线程分支不 `PollEvents`，Event+Render 退出握手也未修（RUN-04 的冻结部分）。
+
+<a id="modules"></a>
+## 模块地图
+
+| 区域 | 主要源码 | 当前职责 |
+|---|---|---|
+| 入口/线程 | [ACFT.cpp](../ACFT/src/ACFT.cpp)、[ACFT.ixx](../ACFT/src/ACFT.ixx)、[Config-Thread.ixx](../ACFT/src/Config/Config-Thread.ixx)、[Thread.ixx](../ACFT/src/Util/Thread.ixx) | `Engine::Start`、阶段信号量、默认启动/清理；线程管理器 |
+| 应用与层 | [Application.ixx](../ACFT/src/Application.ixx)、[Layer.ixx](../ACFT/src/Rendering/Layer.ixx)、[Layer.cpp](../ACFT/src/Rendering/Layer.cpp) | App 事件订阅、LayerStack 的更新/渲染/分发；订阅回调捕获裸指针 |
+| 配置/日志/计时 | [Config.ixx](../ACFT/src/Config/Config.ixx)、[Log.ixx](../ACFT/src/Log/Log.ixx)、[Timer.ixx](../ACFT/src/Util/Timer.ixx)、[FPSProfiler.ixx](../ACFT/src/Profiler/FPSProfiler.ixx) | 锁定配置、spdlog、计时与 FPS（Sandbox 不使用 FPS） |
+| 事件与输入 | [Event.ixx](../ACFT/src/Event/Event.ixx)、[Event.cpp](../ACFT/src/Event/Event.cpp)、[EventInfo.ixx](../ACFT/src/Event/EventInfo.ixx)、[Input.ixx](../ACFT/src/Controller/Input.ixx) | 事件类型/信息、订阅分发、键鼠枚举与查询 |
+| 渲染门面与 GL 后端 | [Renderer.ixx](../ACFT/src/Rendering/Renderer.ixx)、[Renderer.cpp](../ACFT/src/Rendering/Renderer.cpp)、[OpenGLRenderer.ixx](../ACFT/src/Rendering/GLImpls/OpenGLRenderer.ixx)、[OpenGLRenderer.cpp](../ACFT/src/Rendering/GLImpls/OpenGLRenderer.cpp) | 渲染接口、直接绘制、资源缓存；GL 缓冲与着色器包装 |
+| 窗口 | [Window.ixx](../ACFT/src/Rendering/Window.ixx)、[Window.cpp](../ACFT/src/Rendering/Window.cpp)、[OpenGLWindow.ixx](../ACFT/src/Rendering/GLImpls/OpenGLWindow.ixx)、[OpenGLWindow.cpp](../ACFT/src/Rendering/GLImpls/OpenGLWindow.cpp) | 窗口抽象、用户区域、GLFW 回调、缓存标准光标、透明度 |
+| 资源与几何 | [Image.ixx](../ACFT/src/Rendering/Image.ixx)、[Atlas.ixx](../ACFT/src/Rendering/Atlas.ixx)、[Sprite.ixx](../ACFT/src/Rendering/Sprite.ixx)、[GLTexture.ixx](../ACFT/src/Rendering/GLImpls/GLTexture.ixx)、[Tesselator.ixx](../ACFT/src/Rendering/Tesselator.ixx)、[Vertex.ixx](../ACFT/src/Rendering/Vertex.ixx)、[Camera.ixx](../ACFT/src/Rendering/Camera.ixx)、[Shader.ixx](../ACFT/src/Rendering/Shader.ixx) | 图集/精灵动画、着色器、相机、顶点/图元；当前只有基本路径有验证 |
+| 内存/工具 | [Memory.ixx](../ACFT/src/Util/Memory.ixx)、[ObjectPool.ixx](../ACFT/src/Util/ObjectPool.ixx)、[LockfreeQueue.ixx](../ACFT/src/Util/LockfreeQueue.ixx)、[Buffer.ixx](../ACFT/src/Util/Buffer.ixx)、[TemplateHelper](../ACFT/src/Util/TemplateHelper/Type.ixx) | `Ref` 强引用、`Scope` 唯一所有权、`View` 弱引用；事件池/队列等（验证边界见 issues） |
+| 序列化/协程 | [Serialization.ixx](../ACFT/src/Serialization/Serialization.ixx)、[DataFormat.cpp](../ACFT/src/Serialization/DataFormat.cpp)、[Codec.ixx](../ACFT/src/Serialization/Codec.ixx)、[CoTask.ixx](../ACFT/src/Coroutine/CoTask.ixx) | `.ado` 裸字节格式；只保留修复后的 `TimestepTask<void>`（Sandbox 渐隐使用） |
+| 冻结/草稿 | `ACFT/src/UI/**`、`ACFT/src/Maths/**`、`RenderPipeline.ixx`、`FrameBuffer.ixx`、`Particle.*`、`PhysicsComponents.ixx` | 源码保留；不参与 ACFT 构建或未接线，不作为现有功能 |
+
+`ACFT.ixx` 当前导出（`export import`）：`Base.entt`、`Types`、`Log`、`Input`、`Application`、`Layer`、`Config`、`Event`、`Atlas`、`Renderer`、`Utils`、`Timer`、`FPSProfiler`、`ACFT.Serialization`、`ACFT.CoTask`。
+
+<a id="events"></a>
+## 事件与输入
+
+- 内置事件类型 `MOUSE_POS`、`MOUSE_BUTTON`、`KEY`、`WINDOW_RESIZE`、`SCROLL` 在 `Event.ixx` 注册；`Event` 是 `EventManager::m_AllEvents`（静态 `entt::registry`）里的实体，信息作为组件 `GetInfo<T>()` 取得（可空，调用处须判空）。类型注册表与全局事件 registry 都没有额外的跨线程锁。
+- 实际链路同步：GLFW 回调直接调用 `EventManager::Global().DistributeEvent(...)`；`QueueEvent` / `PollEvent` 没有实际消费者，`ScrollCallback` 已删除（`SCROLL` 类型保留，但没有事件来源）。`Renderer::m_EventQueue` 仍用于 resize，`EndScene` 每帧最多 Pop 一条。
+- 订阅 key 是弱 `View<void>`，回调是 `std::function`；`Subscribe`/`Unsubscribe` 在 `m_Mtx` 内；`DistributeEvent` 在锁内清理已过期 key 并复制 `(View, callback)` 快照，释放锁后逐个 `View::lock()` 调用回调。**回调中可以再次 Subscribe/Unsubscribe/DistributeEvent**；分发开始时已存在的订阅者按快照被调用，之后的变更从下一次分发生效。
+- `Application::Create<T>` 与 `LayerStack::Create()` 为全部事件类型注册回调；Application 回调只捕获裸指针、依靠弱 key 防悬垂。`LayerStack::DispatchEvent` 从栈顶向下，调用 `Layer::OnEvent`，遇到 `WillConsume` 停止。
+- `KeyInfo.keycode` / `MouseButtonInfo.keycode` 保存 GLFW 原始码；`pressed` 仅在 `GLFW_PRESS` 为 true，release 与 repeat 为 false。`GetCursorPos` / `IsKeyDown` 是独立的 GLFW 查询。
+
+<a id="render"></a>
+## 渲染链路
+
+- `Renderer` 单例由 `Renderer::Init`（渲染线程）建立；`SetShader` / `SetCamera` 填充 `m_RenderContext`，`DrawTesselator` 每次绘制前显式校验 shader、camera、VAO、VBO 与 shader cache。Sandbox 的 `MyLayer` 在构造时接线 `ShaderLib::GetBasicShader()` 与正交相机。
+- **立即绘制**：`DrawTesselator` 每次调用清空该图元的 VBO，按 Tesselator 的顶点逐个 `VertexBuffer::Submit`；容量不足时先画满当前批、清空再继续；循环结束把剩余批画完并清空。`DrawSprite` 先 `GLTexture::Bind` 纹理，再提交 4 个 `square` 顶点并调用 `DrawTesselator`。因此**纹理与绘制顺序按调用顺序生效**，没有跨调用的延迟 batch，也没有无序 map 遍历造成的乱序。代价是失去跨精灵批处理的性能收益；需要时另立计划。
+- **容量**：`defaultPrimitivePerDraw = 1000`。VBO 的最大字节数 = 顶点容量 × `VertexBufferLayout::GetStride()`（当前 Pos+UV 为 20 字节）。除 `triangle_fan` 外顶点容量为 `1000 * VertexCountPerPrimitive(primitive)`；`triangle_fan` 为 `1000 + 2`。EBO 用同一 `1000` 个图元调用 `GenerateByMode<mode>(1000)`，因此 VBO 与 EBO 覆盖同一批容量。
+- **图元**：`point→GL_POINTS`、`line→GL_LINES`；`triangle`、`square`、`cube` 与由 `IndexGenerator<TriangleFan>` 编码为三角形列表的 `triangle_fan` 使用 `GL_TRIANGLES`。索引数：非 fan 为 `floor(V / VertexCountPerPrimitive) * IndexCountPerPrimitive`，fan 为 `V >= 3 ? (V-2)*3 : 0`。`InitContext` 初始化六种图元（含此前缺失的 line）。`triangle_fan` 若超过单批 1002 顶点会拆批，后一批从新的扇心开始，不保证跨批连续扇面。
+- `BeginScene` 清颜色；`EndScene` 只处理最多一条 resize 事件并 `SwapFrameBuffers`（不再遍历 VAO/VBO 绘制）。`DrawPipeline` 仍属未接线/冻结范围。
+- 资源链：`Image`（stb_image，仅接受 RGBA 图集）→ `Atlas`（CPU 拼图、UV）→ `Sprite::UseAtlas` 取得每帧 `Texture` 句柄并可 `AccumulateTime`（`m_IntervalMs<=0` 或空帧不播放）；`Renderer::MakeTexture` 将图集上传为 `GLTexture` 并缓存。`GLShader` 的 basic shader 内嵌（`#version 420 core`），`ShaderLib` 持强引用。
+- 其它：`OrthographicCamera` 只在 scale=1、无旋转等简单条件下验证；未启用深度测试/剔除/MSAA，DPI 与快速 resize 未完整处理；`PerspectiveCamera`、`RenderPipeline`、`FrameBuffer`、FBO 存储等仍是半成品/冻结（见 [issues.md](issues.md)）。
+
+<a id="memory"></a>
+## 内存与所有权
+
+- `Scope<T>` 唯一所有权；`Ref<T>` 强引用（控制块 refs/weak_refs 原子计数，`MakeRef`/`AllocateMakeRef` 合并分配）；`View<T>` 弱引用，`lock()` 用控制块 CAS 原子检查存活并加引用，过期返回空 `Ref`。一次性验证在 Debug/Release 均为 153 checks / 0 failures（见[执行记录](reviews/2026-12-19-execution.md#decision-4)）；不构成并发使用所有 API 的保证。
+- 主要所有者：`Engine::s_App` 持 Application，`Engine::s_Window` 持 Window；`LayerStack` 持 Layer；`MyLayer` 持 `Ref<Window>`、相机与 Sprite；`Renderer` 持 Window、`m_RenderContext` 的相机/shader 及 GL 资源缓存；`ShaderLib` 持 Shader；事件订阅 key 为弱 View。
+- `ObjectPool`（事件池 1000 槽）、`LockfreeQueue`、`VectorRef`、`Buffer` 保留；其未修边界（如 Pool/LockfreeQueue 回收、ObjectPool 指针边界）仍见 [issues.md](issues.md)。
+
+<a id="sandbox"></a>
+## Sandbox 端到端
+
+`MyApp` 在 `Init` 中建立 `LayerStack` 并压入 `MyLayer`。`MyLayer` 加载六张 `enemy_left_*.png` 为 6×1 图集，`m_Sprite` 设 80ms、150×150 绘制；启用 VSync/Blend/浅蓝清屏和正交相机（scale=1）。`MyApp::OnEvent` 在 ESC 释放时置原子 `m_Running=false`；`OnUpdate` 锁 `m_SpriteMtx` 推进动画并驱动约 400ms 的渐隐协程（完成后 `MarkShouldClose`）。`OnEvent` 的左键释放用 `glfwGetCursorPos`/相机换算更新 `m_SpritePos`；鼠标 y≤80 设置手形光标，离开恢复。`MyLayer::~MyLayer` 调 `SavePos`，`LoadPos`/`SavePos` 用 `PLAIN_CODEC<Pos>` 读写当前 CWD 的 `data/pos_data.ado`（16 字节）。
+
+<a id="verification"></a>
+## 验证入口
+
+- 原整理轮：构建、默认 Sandbox 的启动/六帧/点击/ESC/保存恢复、Ref/Scope/View 验证见[执行记录](reviews/2026-12-19-execution.md#verification)，原文冻结见[审阅快照](reviews/2026-12-19.md)。
+- 本轮（2026-12-19 后续）：文档拆分、build.bat、EVT-02/REN-02/REN-03 的修改与自测、复验边界见[后续执行快照](reviews/2026-12-19-followup.md#summary)。
+- 当前未完成的手工复验（阶段 3 后的真实鼠标点击、顶部手形光标）及全部未修项见 [issues.md](issues.md#unverified)。不要把未验证项当作通过。

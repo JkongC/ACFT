@@ -1,0 +1,85 @@
+# ACFT 问题与状态
+
+> 类型：常驻 · 状态 ｜ 最近核对：`render_dev` @ `ee2971b`，2026-12-19（Asia/Shanghai）
+> 用法：ID 是稳定引用，不换号。状态取值：`resolved`（已验证或已不在验收构建）、`partial`（主要部分已做，边界仍在）、`open`（未修）、`known debt`（已接受暂不修）、`frozen`（明确冻结/未接线）。
+> 原始证据统一见[审阅快照的完整问题清单](reviews/2026-12-19.md#findings)，首轮执行见[执行记录](reviews/2026-12-19-execution.md)，本轮变化见[后续执行快照](reviews/2026-12-19-followup.md#summary)。问题不重复展开长证据。
+> [返回文档入口](README.md) · [文档约定](conventions.md) · [当前架构](architecture.md) · [下一批计划](plan.md)
+
+<a id="active"></a>
+## 仍需关注（open / partial / known debt）
+
+| ID | 级别 | 状态 | 当前摘要与下一步 |
+|---|---|---|---|
+| RUN-04 | S1 | partial | 默认 Render-only 的退出握手/join 已修；Event-only、Event+Render、无线程组合仍冻结且不可用。解冻前不将其列为支持配置。 |
+| RUN-05 | S1 | known debt | GLFW 窗口/事件/GL 上下文在渲染线程，未迁回主线程（决策 3）；本机默认路径已实测，不作跨平台/任意驱动保证。 |
+| RUN-06 | S2 | partial | 主线程 OnUpdate 每轮 `sleep_for(1ms)` 仅降低 CPU 空转；仍无固定步长、帧同步。需要时另立计划。 |
+| RUN-07 | S2 | open | Sandbox 仍保存 `Ref<Renderer>& r_Renderer` 指向单例内部；默认退出顺序未触发悬垂。下一步：使用时取 `Renderer::Get()` 或改持 `Ref<Renderer>`。 |
+| EVT-01 | S2 | partial | 已删无消费者的 `ScrollCallback`；事件仍为同步直接分发，`QueueEvent/PollEvent` 未使用，resize 队列仍每帧最多 Pop 一条，`SCROLL` 无来源。下一步：明确保持同步或接入队列/滚动/批量 resize。 |
+| EVT-03 | S2 | open | 全局事件 registry 与事件类型注册表无跨线程锁，内置事件名为空。默认单线程事件域下不触发；需要跨线程事件/更好日志时再修。 |
+| EVT-04 | S2 | open | `AttachInfo` 的转发引用陷阱与 `Const()` 后仍可取得非 const 指针仍未改；调用方继续判空。 |
+| EVT-05 | S2 | open | 键码仍为 GLFW 原始码，`pressed` 不区分 release/repeat，无 action/mod 状态；轮询 API 与事件并存。 |
+| MEM-05 | S3 | open | `PtrWrapper/RefCast/GetRawPtr/ViewEqual` 对自有指针基本不可用，未删除或修。 |
+| MEM-06 | S2 | open | `ObjectPool` 的池外指针/边界/回收等边界问题未改；当前只应作为事件池使用。 |
+| MEM-07 | S2 | open | `LockfreeQueue` 回收/ABA、未用 `Emplace` 分支等问题未改；当前引用路径有限。 |
+| MEM-08 | S2 | partial | `Optional` 已删除；`VectorRef` 的问题仍在，随 RenderPipeline 冻结。 |
+| REN-05 | S2 | partial | `GLShader` 析构/移动已修并有编译状态检查；link/validate 检查、sampler 显式设置、GL 版本请求、`ShaderLib::Init` 重置等仍在。 |
+| REN-06 | S2 | open | `PerspectiveCamera` 半成品（未 override 纯虚 `OnEvent` 等）；`OrthographicCamera` 只在 scale=1、无旋转等简单情形验证。 |
+| REN-07 | S2 | open | Vertex 的 size 累加/拷贝、固定属性写入顺序、VAO 仅 Pos+UV 等仍脆弱；当前只验证 `NewVertex().Pos().UVCoords()` 路径。 |
+| REN-08 | S2 | partial | Image/Atlas/GLTexture 的移动、空数据、RGBA 约束已修；多行 UV 与非 RGBA 转换仍留给后续。 |
+| REN-11 | S2 | open | 无深度测试/剔除/MSAA，DPI、快速 resize 等按原样保留；仅验证单窗口 scale=1 2D。 |
+| SER-01 | S2 | open | `.ado` 无魔数/版本/校验，短读与损坏文件处理弱；当前只保证 16 字节 `Pos` 兼容路径。 |
+| GEN-01 | S2 | partial | Optional/TypeInfo 等未用工具有的问题已随删除消失；Timer 内部 trait、ScopedTimer 的空函数等问题仍在。 |
+| GEN-02 | S2 | open | UUID 偏弱且非线程安全；本轮未改。 |
+| GEN-04 | S3 | open | 日志/配置/FPS/UUID 的细节约定未改（FATAL 不终止、Dist 无日志、FPS 默认不可见等）。 |
+| RED-01 | S3 | partial | 已删 CoGenerator/Optional/TypeInfo/MetaGen/Storage/TemplateHelper.ixx 与 Reflection.hpp；仍余 ACFTEngine.h、Application.cpp、Base_glm.ixx、Reflection.h 等待确认候选。 |
+| RED-02 | S3 | partial | 已删 `m_UsingBasicShader`、Sandbox 的 `m_EventQueue`、`Sprite::UseAtlas(Scope<Atlas>)` 等；`m_CurrentPrimitive`/`SetPrimitive` 等仍保留，未全部清理。 |
+
+<a id="resolved"></a>
+## 已解决（resolved）
+
+| ID | 级别 | 结果 |
+|---|---|---|
+| BLD-01 | S0 | 显式特化导出问题随 CoTask 缩减、UI/Maths 冻结移出验收构建。 |
+| BLD-02 | S0 | 泛型协程的 requires 括号错误随删除消失，只保留 `TimestepTask<void>`。 |
+| BLD-03 | S0 | `MetaGen.ixx` 已删除。 |
+| BLD-04 | S0 | 两处 `EnhancingFuncs` 导入/依赖已移除。 |
+| BLD-05 | S0 | `OpenGLRenderer.cpp` 已迁到 `TemplateHelper::Variant`。 |
+| BLD-06 | S1 | `SpecializationOf` 去 cvref、`_SamePrimary` 比较右侧已修。 |
+| BLD-07 | S1 | `ACFT.ixx` 已补 `export import Event;`。 |
+| RUN-01 | S1 | Application 订阅回调改捕获裸指针，`AppExisted`/退出析构生效；Camera 自动订阅已删。 |
+| RUN-02 | S1 | 默认路径：`running`/`m_Running`/窗口宽高原子化，`m_Sprite` 加锁，事件 `GetInfo` 判空后使用。 |
+| RUN-03 | S1 | `Thread` 构造时序、detach 标记、锁外 join 等已重写。 |
+| COR-01 | S1 | `TimestepTask<void>` 改 move-only、空/已完成不 resume、总销毁 frame；Sandbox 使用已修。 |
+| COR-02 | S2 | 未接入的 `Task<T>`、`TimestepTask<T>`、`CoGenerator` 已删除。 |
+| EVT-02 | S1 | **本轮**：`Subscribe`/`Unsubscribe` 加锁；`DistributeEvent` 锁内清理过期 key 并复制快照，锁外 lock+调用，回调可重入。Debug/Release 自测 5 项通过（见[后续执行快照](reviews/2026-12-19-followup.md#evt-02)）。 |
+| MEM-01 | S1 | `Ref` 赋值/reset/空指针/自赋值等已修并由 153 checks 覆盖。 |
+| MEM-02 | S2 | `Scope` 移动赋值/置空泄漏已修。 |
+| MEM-03 | S1 | `View` 弱计数、拷贝/移动/赋值、原子 `lock()`、比较返回类型与 hash 已修。 |
+| MEM-04 | S1 | `EnableRefFromThis` 安装时序已修；Camera 的无用自动订阅已删。 |
+| REN-01 | S0 | Sandbox 显式 `SetShader/SetCamera`，`DrawTesselator` 对空 shader/camera 记日志返回。 |
+| REN-02 | S1 | **本轮**：删除 EndScene 按无序 map 的延迟 flush，改为 `DrawTesselator` 按调用顺序即时绘制；多纹理与覆盖顺序自测通过（见[后续执行快照](reviews/2026-12-19-followup.md#ren-02-03)）。 |
+| REN-03 | S1 | **本轮**：VBO 按字节/布局 stride 与每批 1000 图元计算，EBO 同容量生成；补 line 初始化、各图元 draw mode 与正确索引数；容量边界六图元自测无 GL 错误（见[后续执行快照](reviews/2026-12-19-followup.md#ren-02-03)）。 |
+| REN-09 | S2 | Sprite 零间隔死循环、Scope 重载 UAF、旧帧残留、空帧异常已修。 |
+| REN-10 | S1 | GL 资源移动/析构/销毁顺序已修（`GLShader` 析构、`VAO` 先于 VBO 等）。 |
+| REN-12 | S2 | 标准光标按窗口/类型缓存并析构释放；无边框拖窗仍未启用。 |
+
+<a id="frozen"></a>
+## 冻结（frozen）
+
+| ID | 级别 | 当前边界 |
+|---|---|---|
+| UI-01 | S0 | UI/Maths 整体从构建排除，源码保留；不承诺可编译，不修语义。 |
+| UI-02 | S1 | ScreenQuadTree 的递归/命中问题未修，随 UI 冻结。 |
+| UI-03 | S2 | UIElement/Manager 生命周期/所有权不闭环未修，随 UI 冻结。 |
+| UI-04 | S2 | UI 未接渲染，控件空实现，随 UI 冻结。 |
+| REN-04 | S2 | RenderPipeline/FBO 未完成且未接线，继续冻结。 |
+| GEN-03 | S3 | PhysicsComponents 只是字段占位，无物理系统；保留字段，不补系统。 |
+| GEN-05 | S3 | Reflection.hpp 已删除；Reflection.h 只被冻结的 Maths 使用，随 Maths 冻结。 |
+
+<a id="unverified"></a>
+## 未验证 / 待复验
+
+- **阶段 3 后的真实鼠标左键点击、顶部 80px 手形光标**：本轮未复验。当前会话 `cua.systemInput=false`，不能移动系统光标发送真实鼠标输入；用户光标也不在 Sandbox 窗口上。输入/点击路径本轮未改，原证据仍以[执行记录](reviews/2026-12-19-execution.md#verification)为准，但不要把本项当作已通过。
+- **Debug GUI**：本轮已确认 Debug Sandbox 进程存活、`MainWindowTitle=Sandbox`、`Responding=True`，并输出 `OpenGL Version: 4.6.0 NVIDIA 581.94`；由于 CUA 对新 exe 路径的访问批准未获响应，未取得 Debug 窗口截图，也未在 Debug 窗口内做交互。Debug 构建的 EVT/REN 自测在无此限制下已运行并通过。
+- 其余未验证边界保持[执行记录](reviews/2026-12-19-execution.md#verification)所列：没有 sanitizer/长时压力；Dist、Event-only、无线程配置未构建；FBO/非 Sandbox 路径未实际执行；未做精确毫秒帧间隔测量；未验证顶部光标视觉变化（本轮同样未做）。
+- 可重现性提醒：`data/` 不在 postbuild 中；Debug 输出目录需要自行准备 `data/pos_data.ado` 才能走 SavePos/LoadPos 的自定义路径（缺失时读取失败会走默认位置，不应作为已验证）。
