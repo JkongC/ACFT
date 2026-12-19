@@ -1,9 +1,9 @@
 # ACFT 问题与状态
 
-> 类型：常驻 · 状态 ｜ 最近核对：`render_dev` @ `9148bbc`，2026-12-20（Asia/Shanghai）
+> 类型：常驻 · 状态 ｜ 最近核对：`render_dev` @ `7a670fc`，2026-12-20（Asia/Shanghai）
 > 用法：ID 是稳定引用，不换号。状态取值：`resolved`（已验证或已不在验收构建）、`partial`（主要部分已做，边界仍在）、`open`（未修）、`known debt`（已接受暂不修）、`frozen`（明确冻结/未接线）。
-> 原始证据统一见[审阅快照的完整问题清单](reviews/2026-12-19.md#findings)，首轮执行见[执行记录](reviews/2026-12-19-execution.md)，2026-12-19 后续见[后续执行快照](reviews/2026-12-19-followup.md#summary)与[鼠标复验补记](reviews/2026-12-19-mouse.md#summary)，2026-12-20 批次见[渲染健壮性执行快照](reviews/2026-12-20-render-robustness.md#summary)。问题不重复展开长证据。
-> [返回文档入口](README.md) · [文档约定](conventions.md) · [当前架构](architecture.md) · [最近计划](plans/2026-12-20-render-robustness.md)
+> 原始证据统一见[审阅快照的完整问题清单](reviews/2026-12-19.md#findings)，首轮执行见[执行记录](reviews/2026-12-19-execution.md)，2026-12-19 后续见[后续执行快照](reviews/2026-12-19-followup.md#summary)与[鼠标复验补记](reviews/2026-12-19-mouse.md#summary)，2026-12-20 见[渲染健壮性执行快照](reviews/2026-12-20-render-robustness.md#summary)与[事件信息与输入语义执行快照](reviews/2026-12-20-event-api.md#summary)。问题不重复展开长证据。
+> [返回文档入口](README.md) · [文档约定](conventions.md) · [当前架构](architecture.md) · [最近计划](plans/2026-12-20-event-api.md)
 
 <a id="active"></a>
 ## 仍需关注（open / partial / known debt）
@@ -15,8 +15,6 @@
 | RUN-06 | S2 | partial | 主线程 OnUpdate 每轮 `sleep_for(1ms)` 仅降低 CPU 空转；仍无固定步长、帧同步。需要时另立计划。 |
 | EVT-01 | S2 | partial | 已删无消费者的 `ScrollCallback`；事件仍为同步直接分发，`QueueEvent/PollEvent` 未使用，resize 队列仍每帧最多 Pop 一条，`SCROLL` 无来源。下一步：明确保持同步或接入队列/滚动/批量 resize。 |
 | EVT-03 | S2 | open | 全局事件 registry 与事件类型注册表无跨线程锁，内置事件名为空。默认单线程事件域下不触发；需要跨线程事件/更好日志时再修。 |
-| EVT-04 | S2 | open | `AttachInfo` 的转发引用陷阱与 `Const()` 后仍可取得非 const 指针仍未改；调用方继续判空。 |
-| EVT-05 | S2 | open | 键码仍为 GLFW 原始码，`pressed` 不区分 release/repeat，无 action/mod 状态；轮询 API 与事件并存。 |
 | MEM-05 | S3 | open | `PtrWrapper/RefCast/GetRawPtr/ViewEqual` 对自有指针基本不可用，未删除或修。 |
 | MEM-06 | S2 | open | `ObjectPool` 的池外指针/边界/回收等边界问题未改；当前只应作为事件池使用。 |
 | MEM-07 | S2 | open | `LockfreeQueue` 回收/ABA、未用 `Emplace` 分支等问题未改；当前引用路径有限。 |
@@ -50,6 +48,8 @@
 | COR-01 | S1 | `TimestepTask<void>` 改 move-only、空/已完成不 resume、总销毁 frame；Sandbox 使用已修。 |
 | COR-02 | S2 | 未接入的 `Task<T>`、`TimestepTask<T>`、`CoGenerator` 已删除。 |
 | EVT-02 | S1 | **2026-12-19**：`Subscribe`/`Unsubscribe` 加锁；`DistributeEvent` 锁内清理过期 key 并复制快照，锁外 lock+调用，回调可重入。Debug/Release 自测 5 项通过（见[后续执行快照](reviews/2026-12-19-followup.md#evt-02)）。 |
+| EVT-04 | S2 | **2026-12-20**：两种 `AttachInfo` 都用 `remove_cvref_t` 处理类型，左值/显式模板不再静默丢弃；`GetInfo<T>()` 返回 `const T*`、`Const()` 仍阻止 AttachInfo；自测 5 项通过（见[本轮快照](reviews/2026-12-20-event-api.md#evt-04)）。 |
+| EVT-05 | S2 | **2026-12-20**：新增 `InputAction`（release/press/repeat），`KeyInfo`/`MouseButtonInfo` 追加 `action` 并注明 `keycode` 是 GLFW 原始码；回调映射 action，Sandbox ESC/左键释放改用 `action==release`，系统输入点击与 ESC 回归通过（见[本轮快照](reviews/2026-12-20-event-api.md#evt-05)）。 |
 | MEM-01 | S1 | `Ref` 赋值/reset/空指针/自赋值等已修并由 153 checks 覆盖。 |
 | MEM-02 | S2 | `Scope` 移动赋值/置空泄漏已修。 |
 | MEM-03 | S1 | `View` 弱计数、拷贝/移动/赋值、原子 `lock()`、比较返回类型与 hash 已修。 |

@@ -5,13 +5,13 @@
 ## 当前状态
 
 - 记录日期：2026-12-20（Asia/Shanghai）
-- 代码基线：分支 `render_dev`，`9148bbc`（2026-12-20 渲染健壮性提交；前序 `ee2971b`、`62b916b`，原审阅基线 `6ce6db6`）
-- 最新记录：[渲染健壮性执行快照](reviews/2026-12-20-render-robustness.md#summary)；此前有[鼠标复验补记](reviews/2026-12-19-mouse.md#summary)、[后续执行快照](reviews/2026-12-19-followup.md#summary)、[提交记录](reviews/2026-12-19-commit.md#summary)与[执行记录](reviews/2026-12-19-execution.md#summary)
+- 代码基线：分支 `render_dev`，`7a670fc`（2026-12-20 事件 API 提交；前序 `9148bbc`、`ee2971b`、`62b916b`，原审阅基线 `6ce6db6`）
+- 最新记录：[事件信息与输入语义执行快照](reviews/2026-12-20-event-api.md#summary)；此前有[渲染健壮性执行快照](reviews/2026-12-20-render-robustness.md#summary)、[鼠标复验补记](reviews/2026-12-19-mouse.md#summary)、[后续执行快照](reviews/2026-12-19-followup.md#summary)、[提交记录](reviews/2026-12-19-commit.md#summary)与[执行记录](reviews/2026-12-19-execution.md#summary)
 - 构建：VS 18 / v145 下 Release 与 Debug 均 clean Rebuild 通过（0 error / 0 warning）；[build.bat](../build.bat) 默认使用 `--cc=msc-v145 vs2022`
 - 运行：默认 Release Sandbox 启动、六帧动画、真实系统鼠标左键点击移动、顶部 80px 手形光标、ESC 退出、保存与重启恢复均已实测
 - 验收边界：只验收 Windows + MSVC + 默认 `ACFT_RENDER_THREAD`；UI/Maths 源码保留但不参与构建；GLFW 跨线程仍是 `RUN-05` 已知架构债
-- 已修问题：`EVT-02`、`REN-02`、`REN-03`（2026-12-19）与 `REN-05`、`REN-07`、`RUN-07`（2026-12-20）均已修并验证；其余状态以 [issues.md](issues.md) 为准
-- 文档状态：已按[拆分方案](reviews/2026-12-19-doc-split.md)拆出常驻文档；[12-19 计划](plan.md)与[12-20 计划](plans/2026-12-20-render-robustness.md)均已完成
+- 已修问题：`EVT-02`、`REN-02`、`REN-03`（2026-12-19）；`REN-05`、`REN-07`、`RUN-07`（2026-12-20）；`EVT-04`、`EVT-05`（2026-12-20 事件批次）。其余状态以 [issues.md](issues.md) 为准
+- 文档状态：已按[拆分方案](reviews/2026-12-19-doc-split.md)拆出常驻文档；[12-19 计划](plan.md)、[12-20 渲染计划](plans/2026-12-20-render-robustness.md)与[12-20 事件计划](plans/2026-12-20-event-api.md)均已完成
 
 ## 一句话理解
 
@@ -34,6 +34,7 @@ Renderer → OpenGLRenderer → Window(OpenGLWindow) + Camera / ShaderLib / Atla
 - 本轮：见[后续执行快照](reviews/2026-12-19-followup.md#verification)，含 build.bat、EVT-02/REN-02/REN-03 自测与最终 clean Rebuild。
 - 鼠标复验：见[鼠标复验补记](reviews/2026-12-19-mouse.md#summary)，确认真实系统鼠标点击移动、顶部 80px 手形光标及保存/重启。
 - 2026-12-20：见[渲染健壮性执行快照](reviews/2026-12-20-render-robustness.md#verification)，含 REN-05/REN-07/RUN-07 的自测与最终 clean Rebuild。
+- 2026-12-20 事件批次：见[事件信息与输入语义执行快照](reviews/2026-12-20-event-api.md#verification)，含 EVT-04 自测与 EVT-05 系统输入回归。
 - 复核命令、数据目录与配置边界见[架构事实](architecture.md#build)。
 - 未验证项见 [issues.md 的未验证清单](issues.md#unverified)。
 
@@ -44,11 +45,13 @@ Renderer → OpenGLRenderer → Window(OpenGLWindow) + Camera / ShaderLib / Atla
 | [architecture.md](architecture.md) | 常驻 · 事实 | 当前构建/运行、默认线程、事件、渲染链路、内存与 Sandbox |
 | [issues.md](issues.md) | 常驻 · 状态 | 全部稳定 ID 的当前状态、下一步与未验证边界 |
 | [plans/2026-12-20-render-robustness.md](plans/2026-12-20-render-robustness.md) | 常驻 · 计划 | 2026-12-20 的 REN-05/REN-07/RUN-07 范围、验收与完成结果 |
+| [plans/2026-12-20-event-api.md](plans/2026-12-20-event-api.md) | 常驻 · 计划 | 2026-12-20 的 EVT-04/EVT-05 范围、验收与完成结果 |
 | [plan.md](plan.md) | 常驻 · 计划（已完成） | 2026-12-19 批次的文档拆分、build.bat、EVT/REN 与鼠标复验 |
 | [conventions.md](conventions.md) | 常驻 · 规则 | 文档类型、命名、引用与维护流程 |
 | [reviews/2026-12-19-followup.md](reviews/2026-12-19-followup.md) | 快照 · 本轮后续执行 | 文档拆分、build.bat、EVT-02/REN-02/REN-03 与验证 |
 | [reviews/2026-12-19-mouse.md](reviews/2026-12-19-mouse.md) | 快照 · 鼠标复验 | 真实系统鼠标点击、顶部 80px 手形光标、保存/重启 |
 | [reviews/2026-12-20-render-robustness.md](reviews/2026-12-20-render-robustness.md) | 快照 · 渲染健壮性 | REN-05、REN-07、RUN-07 修复与回归 |
+| [reviews/2026-12-20-event-api.md](reviews/2026-12-20-event-api.md) | 快照 · 事件与输入 | EVT-04、EVT-05 修复与系统输入回归 |
 
 ## 历史快照索引
 
@@ -62,6 +65,7 @@ Renderer → OpenGLRenderer → Window(OpenGLWindow) + Camera / ShaderLib / Atla
 | 2026-12-19 | [后续执行快照](reviews/2026-12-19-followup.md) | 本轮文档拆分、构建脚本、EVT-02、REN-02/REN-03 与复验结果 |
 | 2026-12-19 | [鼠标复验补记](reviews/2026-12-19-mouse.md) | 开启系统输入后的真实鼠标点击、顶部手形光标与保存/重启复验 |
 | 2026-12-20 | [渲染健壮性执行快照](reviews/2026-12-20-render-robustness.md) | REN-05 shader、REN-07 Vertex 布局、RUN-07 引用与最终回归 |
+| 2026-12-20 | [事件信息与输入语义执行快照](reviews/2026-12-20-event-api.md) | EVT-04 AttachInfo/const、EVT-05 InputAction 与系统输入回归 |
 
-后续候选与待修项见 [issues.md](issues.md)；两批计划均已完成。
+后续候选与待修项见 [issues.md](issues.md)；各批计划均已完成。
 历史快照只作证据，不改写结论；文档维护规则见[文档约定](conventions.md)。

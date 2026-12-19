@@ -1,8 +1,8 @@
 # ACFT 架构与运行事实
 
-> 类型：常驻 · 事实 ｜ 最近核对：`render_dev` @ `9148bbc`，2026-12-20（Asia/Shanghai）
-> 范围：Windows + MSVC v145 + C++23 命名模块，默认 `ACFT_RENDER_THREAD`（Render-only）路径。问题状态见 [issues.md](issues.md)，证据见[审阅快照](reviews/2026-12-19.md)、[2026-12-19 后续执行](reviews/2026-12-19-followup.md)、[鼠标复验补记](reviews/2026-12-19-mouse.md)与[2026-12-20 渲染健壮性执行](reviews/2026-12-20-render-robustness.md)。
-> [返回文档入口](README.md) · [文档约定](conventions.md) · [问题与状态](issues.md) · [最近计划](plans/2026-12-20-render-robustness.md)
+> 类型：常驻 · 事实 ｜ 最近核对：`render_dev` @ `7a670fc`，2026-12-20（Asia/Shanghai）
+> 范围：Windows + MSVC v145 + C++23 命名模块，默认 `ACFT_RENDER_THREAD`（Render-only）路径。问题状态见 [issues.md](issues.md)，证据见[审阅快照](reviews/2026-12-19.md)、[2026-12-19 后续执行](reviews/2026-12-19-followup.md)、[鼠标复验补记](reviews/2026-12-19-mouse.md)、[2026-12-20 渲染健壮性执行](reviews/2026-12-20-render-robustness.md)与[事件信息与输入语义执行](reviews/2026-12-20-event-api.md)。
+> [返回文档入口](README.md) · [文档约定](conventions.md) · [问题与状态](issues.md) · [最近计划](plans/2026-12-20-event-api.md)
 
 <a id="position"></a>
 ## 定位与支持边界
@@ -50,11 +50,11 @@
 <a id="events"></a>
 ## 事件与输入
 
-- 内置事件类型 `MOUSE_POS`、`MOUSE_BUTTON`、`KEY`、`WINDOW_RESIZE`、`SCROLL` 在 `Event.ixx` 注册；`Event` 是 `EventManager::m_AllEvents`（静态 `entt::registry`）里的实体，信息作为组件 `GetInfo<T>()` 取得（可空，调用处须判空）。类型注册表与全局事件 registry 都没有额外的跨线程锁。
+- 内置事件类型 `MOUSE_POS`、`MOUSE_BUTTON`、`KEY`、`WINDOW_RESIZE`、`SCROLL` 在 `Event.ixx` 注册；`Event` 是 `EventManager::m_AllEvents`（静态 `entt::registry`）里的实体，信息作为组件由 `GetInfo<T>()` 取得（返回 `const T*`，可空，调用处须判空）。`AttachInfo` 用 `std::remove_cvref_t` 规范化模板类型，左值与显式模板实参都能保存；`Const()` 后 `AttachInfo` 被拒绝。类型注册表与全局事件 registry 都没有额外的跨线程锁。
 - 实际链路同步：GLFW 回调直接调用 `EventManager::Global().DistributeEvent(...)`；`QueueEvent` / `PollEvent` 没有实际消费者，`ScrollCallback` 已删除（`SCROLL` 类型保留，但没有事件来源）。`Renderer::m_EventQueue` 仍用于 resize，`EndScene` 每帧最多 Pop 一条。
 - 订阅 key 是弱 `View<void>`，回调是 `std::function`；`Subscribe`/`Unsubscribe` 在 `m_Mtx` 内；`DistributeEvent` 在锁内清理已过期 key 并复制 `(View, callback)` 快照，释放锁后逐个 `View::lock()` 调用回调。**回调中可以再次 Subscribe/Unsubscribe/DistributeEvent**；分发开始时已存在的订阅者按快照被调用，之后的变更从下一次分发生效。
 - `Application::Create<T>` 与 `LayerStack::Create()` 为全部事件类型注册回调；Application 回调只捕获裸指针、依靠弱 key 防悬垂。`LayerStack::DispatchEvent` 从栈顶向下，调用 `Layer::OnEvent`，遇到 `WillConsume` 停止。
-- `KeyInfo.keycode` / `MouseButtonInfo.keycode` 保存 GLFW 原始码；`pressed` 仅在 `GLFW_PRESS` 为 true，release 与 repeat 为 false。`GetCursorPos` / `IsKeyDown` 是独立的 GLFW 查询。
+- `KeyInfo.keycode` / `MouseButtonInfo.keycode` 保存 GLFW 原始码；`pressed` 仅在 press 为 true（兼容字段），新增的 `InputAction action` 区分 `release` / `press` / `repeat`（GLFW 回调映射）。Sandbox 的 ESC 与左键释放按 `action == release` 判断。`GetCursorPos` / `IsKeyDown` 是独立的 GLFW 查询。
 
 <a id="render"></a>
 ## 渲染链路
@@ -86,3 +86,4 @@
 - 本轮（2026-12-19 后续）：文档拆分、build.bat、EVT-02/REN-02/REN-03 的修改与自测、复验边界见[后续执行快照](reviews/2026-12-19-followup.md#summary)。
 - 真实系统鼠标复验（阶段 3 后的左键点击、顶部 80px 手形光标、保存/重启）已由[鼠标复验补记](reviews/2026-12-19-mouse.md#summary)确认通过；其余未验证边界与全部未修项见 [issues.md](issues.md#unverified)。不要把未验证项当作通过。
 - 2026-12-20 批次：REN-05（shader）、REN-07（Vertex 布局）、RUN-07（退出期引用）的修改、自测与最终 clean Rebuild 见[渲染健壮性执行快照](reviews/2026-12-20-render-robustness.md#summary)。
+- 2026-12-20 事件批次：EVT-04（事件信息 API）与 EVT-05（`InputAction`）的修改、自测与最终回归见[事件信息与输入语义执行快照](reviews/2026-12-20-event-api.md#summary)。
