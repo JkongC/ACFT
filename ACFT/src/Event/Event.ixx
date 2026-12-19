@@ -12,6 +12,7 @@ export import Base.entt;
 import <string>;
 import <array>;
 import <mutex>;
+import <type_traits>;
 
 import Config.Thread;
 import LockfreeQueue;
@@ -135,19 +136,21 @@ namespace ACFT
 		template<typename T>
 		void AttachInfo(T&& info)
 		{
-			if (!EventRegistry::AssertTypeExists(GetType()) || !AssertCanAttach<T>())
+			using Value = std::remove_cvref_t<T>;
+			if (!EventRegistry::AssertTypeExists(GetType()) || !AssertCanAttach<Value>())
 				return;
 
-			EventManager::m_AllEvents.emplace<T>(m_Identifier, std::forward<T>(info));
+			EventManager::m_AllEvents.emplace<Value>(m_Identifier, std::forward<T>(info));
 		}
 
 		template<typename T, typename... Args>
 		void AttachInfo(Args&&... args)
 		{
-			if (!EventRegistry::AssertTypeExists(GetType()) || !AssertCanAttach<T>())
+			using Value = std::remove_cvref_t<T>;
+			if (!EventRegistry::AssertTypeExists(GetType()) || !AssertCanAttach<Value>())
 				return;
 
-			EventManager::m_AllEvents.emplace<T>(m_Identifier, std::forward<Args>(args)...);
+			EventManager::m_AllEvents.emplace<Value>(m_Identifier, std::forward<Args>(args)...);
 		}
 
 		/**
@@ -156,7 +159,7 @@ namespace ACFT
 		 * \return The pointer to the actual info. CAN BE NULLPTR.
 		 */
 		template<typename T>
-		T* GetInfo()
+		const T* GetInfo() const
 		{
 			return EventManager::m_AllEvents.try_get<T>(m_Identifier);
 		}

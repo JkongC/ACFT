@@ -83,7 +83,7 @@ public:
 		{
 			if (auto* button = event->GetInfo<MouseButtonInfo>())
 			{
-				if (button->keycode == ACFT::Keys::MOUSE_LEFT && button->pressed == false)
+				if (button->keycode == ACFT::Keys::MOUSE_LEFT && button->action == InputAction::release)
 				{
 					//This is to ensure accurate position of the sprite.
 					auto [xpos, ypos] = GetCursorPos(r_Window);
@@ -163,7 +163,7 @@ public:
 		{
 			if (auto* key = event->GetInfo<KeyInfo>())
 			{
-				if (key->keycode == ACFT::Keys::ESCAPE && !key->pressed)
+				if (key->keycode == ACFT::Keys::ESCAPE && key->action == InputAction::release)
 				{
 					// Event callbacks run on the render thread; OnUpdate/OnRender run on
 					// the main/render threads respectively (RUN-02).

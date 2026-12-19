@@ -207,6 +207,20 @@ namespace ACFT
 		glfwMaximizeWindow(m_RawWindow);
 	}
 
+	namespace
+	{
+		InputAction ToInputAction(int action)
+		{
+			switch (action)
+			{
+			case GLFW_PRESS: return InputAction::press;
+			case GLFW_REPEAT: return InputAction::repeat;
+			case GLFW_RELEASE: return InputAction::release;
+			default: return InputAction::release;
+			}
+		}
+	}
+
 	void OpenGLWindow::MousePosCallback(GLFWwindow* window, double xpos, double ypos)
 	{
 		EventManager::Global().DistributeEvent(Events::MOUSE_POS,
@@ -216,15 +230,17 @@ namespace ACFT
 	
 	void OpenGLWindow::MouseButtonCallback(GLFWwindow* window, int button, int action, int mods)
 	{
+		const InputAction input_action = ToInputAction(action);
 		EventManager::Global().DistributeEvent(Events::MOUSE_BUTTON,
-			MouseButtonInfo{ button, action == GLFW_PRESS, mods }
+			MouseButtonInfo{ button, input_action == InputAction::press, mods, input_action }
 		);
 	}
 
 	void OpenGLWindow::KeyCallback(GLFWwindow* window, int key, int scancode, int action, int mods)
 	{
+		const InputAction input_action = ToInputAction(action);
 		EventManager::Global().DistributeEvent(Events::KEY,
-			KeyInfo{ key, action == GLFW_PRESS, scancode, mods }
+			KeyInfo{ key, input_action == InputAction::press, scancode, mods, input_action }
 		);
 	}
 
@@ -256,8 +272,9 @@ namespace ACFT
 
 	void OpenGLWindow::MouseButtonCallbackBorderless(GLFWwindow* window, int button, int action, int mods)
 	{
+		const InputAction input_action = ToInputAction(action);
 		EventManager::Global().DistributeEvent(Events::MOUSE_BUTTON,
-			MouseButtonInfo{ button, action == GLFW_PRESS, mods }
+			MouseButtonInfo{ button, input_action == InputAction::press, mods, input_action }
 		);
 #if defined (ACFT_PLATFORM_WINDOWS)
 		WindowInfo& info = *static_cast<WindowInfo*>(glfwGetWindowUserPointer(window));
