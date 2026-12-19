@@ -146,7 +146,15 @@ namespace ACFT::DataFormat
 		std::lock_guard<std::mutex> lock(m_Mtx);
 		if (!m_FStream.is_open() || m_FStream.bad())
 			return false;
-		return m_FStream.peek() != std::char_traits<char>::eof();
+
+		const auto state = m_FStream.rdstate();
+		if (m_FStream.peek() != std::char_traits<char>::eof())
+			return true;
+
+		// peek() sets eofbit at EOF. Restore the state from before this query so
+		// IsReadable() does not block a later WriteObj on the same object (SER-02).
+		m_FStream.clear(state);
+		return false;
 	}
 
 	void ObjDataFile::Clear()
