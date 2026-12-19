@@ -73,7 +73,11 @@ namespace GLImplementations
 	void VertexBuffer::Init(size_t max_size)
 	{
 		m_MaxBufferSize = max_size;
-		glBufferData(GL_ARRAY_BUFFER, m_MaxBufferSize, nullptr, GL_DYNAMIC_DRAW);
+		m_CurrentSize = 0;
+		m_CurrentVertexCount = 0;
+		Bind();
+		GLCall(glBufferData(GL_ARRAY_BUFFER, m_MaxBufferSize, nullptr, GL_DYNAMIC_DRAW));
+		Unbind();
 	}
 
 	void VertexBuffer::Bind() const
@@ -88,13 +92,18 @@ namespace GLImplementations
 
 	bool VertexBuffer::Submit(const ACFT::Vertex& vtx)
 	{
+		constexpr size_t expected_size = sizeof(ACFT::VertexPos) + sizeof(ACFT::VertexUVCoords);
+		if (vtx.GetSize() != expected_size)
+		{
+			ACFT_LOG_ERROR("[GLVertexBuffer] Unsupported vertex layout: {} bytes, expected Pos+UV ({} bytes).",
+				vtx.GetSize(), expected_size);
+			return false;
+		}
+
 		if (vtx.GetSize() > GetRemainingSize())
 			return false;
 
 		PushSingleAttribute<ACFT::VertexPos>(vtx);
-		PushSingleAttribute<ACFT::VertexColorRGB>(vtx);
-		PushSingleAttribute<ACFT::VertexColorRGBA>(vtx);
-		PushSingleAttribute<ACFT::VertexTexture>(vtx);
 		PushSingleAttribute<ACFT::VertexUVCoords>(vtx);
 
 		this->m_CurrentVertexCount++;

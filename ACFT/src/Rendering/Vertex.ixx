@@ -18,26 +18,6 @@ namespace ACFT
 		float z;
 	};
 
-	export struct VertexColorRGB
-	{
-		float r;
-		float g;
-		float b;
-	};
-
-	export struct VertexColorRGBA
-	{
-		float r;
-		float g;
-		float b;
-		float a;
-	};
-
-	export struct VertexTexture
-	{
-		unsigned int texture;
-	};
-
 	export struct VertexUVCoords
 	{
 		float u;
@@ -54,9 +34,6 @@ namespace ACFT
 		ACFT_API ~Vertex();
 
 		ACFT_API void SetPos(float x, float y, float z);
-		ACFT_API void SetColor(float r, float g, float b);
-		ACFT_API void SetColor(float r, float g, float b, float a);
-		ACFT_API void SetTexture(unsigned int texture);
 		ACFT_API void SetUVCoords(float u, float v);
 
 		/**
@@ -70,7 +47,7 @@ namespace ACFT
 			return Vertex::g_Manager.try_get<Attribute>(this->m_InternalID);
 		}
 
-		ACFT_API size_t GetSize() const { return m_VertexSize; }
+		ACFT_API size_t GetSize() const;
 
 	private:
 		template<typename... Components>
@@ -86,7 +63,6 @@ namespace ACFT
 
 	private:
 		entt::entity m_InternalID;
-		size_t m_VertexSize{ 0 };
 		static inline entt::registry g_Manager;
 	};
 
@@ -94,9 +70,6 @@ namespace ACFT
 	{
 	public:
 		ACFT_API VertexBuilder& Pos(float x, float y, float z);
-		ACFT_API VertexBuilder& Color(float r, float g, float b);
-		ACFT_API VertexBuilder& Color(float r, float g, float b, float a);
-		ACFT_API VertexBuilder& Texture(unsigned int texture);
 		ACFT_API VertexBuilder& UVCoords(float u, float v);
 
 		~VertexBuilder();

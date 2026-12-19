@@ -45,6 +45,7 @@ namespace ACFT
 	{
 	public:
 		static void Init();
+		static void Cleanup();
 		static Ref<Shader> GetShader(std::string_view shader_name);
 		static Ref<Shader> GetBasicShader();
 

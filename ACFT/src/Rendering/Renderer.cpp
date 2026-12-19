@@ -68,6 +68,10 @@ namespace ACFT
 
 	void Renderer::CleanRenderer()
 	{
+		// Shader identifiers belong to the renderer cache; drop ShaderLib's
+		// handles before that cache is released (REN-05).
+		ShaderLib::Cleanup();
+		std::lock_guard<std::mutex> lock(s_Mtx);
 		s_Instance.reset();
 	}
 

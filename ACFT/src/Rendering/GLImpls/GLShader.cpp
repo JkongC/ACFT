@@ -2,7 +2,6 @@ module;
 
 #include <glew.h>
 #include <glfw3.h>
-#include <malloc.h>
 #include <sstream>
 #include <fstream>
 #include <utility>
@@ -21,6 +20,33 @@ import Shader;
 
 namespace GLImplementations
 {
+	namespace
+	{
+		std::string GetShaderLog(unsigned int shader)
+		{
+			int length = 0;
+			glGetShaderiv(shader, GL_INFO_LOG_LENGTH, &length);
+			if (length <= 0)
+				return {};
+
+			std::string log(static_cast<size_t>(length), '\0');
+			glGetShaderInfoLog(shader, length, nullptr, log.data());
+			return log;
+		}
+
+		std::string GetProgramLog(unsigned int program)
+		{
+			int length = 0;
+			glGetProgramiv(program, GL_INFO_LOG_LENGTH, &length);
+			if (length <= 0)
+				return {};
+
+			std::string log(static_cast<size_t>(length), '\0');
+			glGetProgramInfoLog(program, length, nullptr, log.data());
+			return log;
+		}
+	}
+
 	GLShader::GLShader()
 		: m_Path()
 	{
@@ -71,6 +97,11 @@ namespace GLImplementations
 
 	void GLShader::Bind() const
 	{
+		if (m_Identifier == 0)
+		{
+			ACFT_LOG_ERROR("[GLShader] Trying to bind an invalid shader program.");
+			return;
+		}
 		GLCall(glUseProgram(m_Identifier));
 	}
 
@@ -81,21 +112,29 @@ namespace GLImplementations
 
 	void GLShader::SetUniform1i(std::string_view name, int value)
 	{
-		GLCall(glUniform1i(GetUniformLocation(name), value));
+		const int location = GetUniformLocation(name);
+		if (location != -1)
+			GLCall(glUniform1i(location, value));
 	}
 
 	void GLShader::SetUniform4f(std::string_view name, float v0, float v1, float v2, float v3)
 	{
-		GLCall(glUniform4f(GetUniformLocation(name), v0, v1, v2, v3));
+		const int location = GetUniformLocation(name);
+		if (location != -1)
+			GLCall(glUniform4f(location, v0, v1, v2, v3));
 	}
 
 	void GLShader::SetUniformMat4f(std::string_view name, const glm::mat4& matrix) {
-		GLCall(glUniformMatrix4fv(GetUniformLocation(name), 1, GL_FALSE, &matrix[0][0]));
+		const int location = GetUniformLocation(name);
+		if (location != -1)
+			GLCall(glUniformMatrix4fv(location, 1, GL_FALSE, &matrix[0][0]));
 	}
 
 	void GLShader::SetUniformVec3f(std::string_view name, const glm::vec3& vec)
 	{
-		GLCall(glUniform3fv(GetUniformLocation(name), 1, &vec.x));
+		const int location = GetUniformLocation(name);
+		if (location != -1)
+			GLCall(glUniform3fv(location, 1, &vec.x));
 	}
 
 	ShaderSources GLShader::ParseShader(const std::string& source)
@@ -162,45 +201,87 @@ namespace GLImplementations
 	unsigned int GLShader::CompileShader(unsigned int type, const std::string& source)
 	{
 		unsigned int ID = glCreateShader(type);
+		if (ID == 0)
+		{
+			ACFT_LOG_ERROR("[GLShader] Failed to create a shader object.");
+			return 0;
+		}
+
 		const char* sc = source.c_str();
 		GLCall(glShaderSource(ID, 1, &sc, 0));
 		GLCall(glCompileShader(ID));
 
-		int result;
+		int result = GL_FALSE;
 		glGetShaderiv(ID, GL_COMPILE_STATUS, &result);
-		if (result == GL_FALSE) {
-			int length;
-			glGetShaderiv(ID, GL_INFO_LOG_LENGTH, &length);
-			char* message = (char*)alloca(length * sizeof(char));
-			glGetShaderInfoLog(ID, length, &length, message);
-
-			ACFT_GL_LOG("{}", message);
-
+		if (result != GL_TRUE)
+		{
+			const std::string message = GetShaderLog(ID);
+			ACFT_LOG_ERROR("[GLShader] {} shader compilation failed:\n{}",
+				type == GL_VERTEX_SHADER ? "Vertex" : "Fragment", message);
 			glDeleteShader(ID);
-
 			return 0;
 		}
 
 		return ID;
 	}
 
-	unsigned int GLShader::CreateShader()
+	unsigned int GLShader::BuildProgram(const std::string& vertex_source, const std::string& fragment_source)
 	{
-		ShaderSources shadersources = ParseShader();
-
 		unsigned int program = glCreateProgram();
-		unsigned int vertex = CompileShader(GL_VERTEX_SHADER, shadersources.vertex);
-		unsigned int fragment = CompileShader(GL_FRAGMENT_SHADER, shadersources.fragment);
+		if (program == 0)
+		{
+			ACFT_LOG_ERROR("[GLShader] Failed to create a shader program.");
+			return 0;
+		}
+
+		unsigned int vertex = CompileShader(GL_VERTEX_SHADER, vertex_source);
+		unsigned int fragment = CompileShader(GL_FRAGMENT_SHADER, fragment_source);
+		if (vertex == 0 || fragment == 0)
+		{
+			if (vertex != 0)
+				glDeleteShader(vertex);
+			if (fragment != 0)
+				glDeleteShader(fragment);
+			glDeleteProgram(program);
+			return 0;
+		}
 
 		glAttachShader(program, vertex);
 		glAttachShader(program, fragment);
 		glLinkProgram(program);
-		glValidateProgram(program);
+
+		int linked = GL_FALSE;
+		glGetProgramiv(program, GL_LINK_STATUS, &linked);
+		if (linked != GL_TRUE)
+		{
+			const std::string log = GetProgramLog(program);
+			ACFT_LOG_ERROR("[GLShader] Shader program link failed:\n{}", log);
+			glDeleteShader(vertex);
+			glDeleteShader(fragment);
+			glDeleteProgram(program);
+			return 0;
+		}
+
+		// The built-in shader samples from the conventional unit 0. Set it
+		// explicitly instead of relying on the driver's sampler default.
+		GLint previous_program = 0;
+		glGetIntegerv(GL_CURRENT_PROGRAM, &previous_program);
+		glUseProgram(program);
+		const int texture_location = glGetUniformLocation(program, "u_Texture");
+		if (texture_location >= 0)
+			glUniform1i(texture_location, 0);
+		glUseProgram(static_cast<unsigned int>(previous_program));
 
 		glDeleteShader(vertex);
 		glDeleteShader(fragment);
 
 		return program;
+	}
+
+	unsigned int GLShader::CreateShader()
+	{
+		ShaderSources shadersources = ParseShader();
+		return BuildProgram(shadersources.vertex, shadersources.fragment);
 	}
 
 	unsigned int GLShader::CreateBasicShader()
@@ -239,33 +320,24 @@ namespace GLImplementations
 		)";
 		
 		ShaderSources shadersources = ParseShader(basic_src);
-
-		unsigned int program = glCreateProgram();
-		unsigned int vertex = CompileShader(GL_VERTEX_SHADER, shadersources.vertex);
-		unsigned int fragment = CompileShader(GL_FRAGMENT_SHADER, shadersources.fragment);
-
-		glAttachShader(program, vertex);
-		glAttachShader(program, fragment);
-		glLinkProgram(program);
-		glValidateProgram(program);
-
-		glDeleteShader(vertex);
-		glDeleteShader(fragment);
-
-		return program;
+		return BuildProgram(shadersources.vertex, shadersources.fragment);
 	}
 
-	unsigned int GLShader::GetUniformLocation(std::string_view name) const
+	int GLShader::GetUniformLocation(std::string_view name) const
 	{	
-		if (auto it = m_UniformLocationCache.find(name);
+		if (m_Identifier == 0)
+			return -1;
+
+		const std::string key{ name };
+		if (auto it = m_UniformLocationCache.find(key);
 			it != m_UniformLocationCache.end())
 			return it->second;
 
-		int location = glGetUniformLocation(m_Identifier, name.data());
+		const int location = glGetUniformLocation(m_Identifier, key.c_str());
 		if (location == -1)
 			ACFT_GL_LOG("Uniform '{}' doesn't exist.", name);
 
-		m_UniformLocationCache.emplace(name, location);
+		m_UniformLocationCache.emplace(key, location);
 		return location;
 	}
 

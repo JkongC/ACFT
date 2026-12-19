@@ -71,6 +71,12 @@ namespace ACFT
 		glfwWindowHint(GLFW_RESIZABLE, GL_TRUE);
 		glfwWindowHint(GLFW_VISIBLE, GL_FALSE);
 		glfwWindowHint(GLFW_DECORATED, static_cast<int>(!customized_border));
+		// GLTexture uses the OpenGL 4.5 direct-state-access entry points and the
+		// built-in shaders are #version 420 core. Pin a matching compatibility
+		// context instead of relying on the driver's default context.
+		glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 4);
+		glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 5);
+		glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_COMPAT_PROFILE);
 
 		// Calculates where the window should be.
 		GLFWmonitor* primary = glfwGetPrimaryMonitor();

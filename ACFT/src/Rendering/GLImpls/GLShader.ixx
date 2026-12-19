@@ -35,7 +35,7 @@ namespace GLImplementations
 		void Bind() const;
 		void Unbind() const;
 
-		unsigned int GetUniformLocation(std::string_view name) const;
+		int GetUniformLocation(std::string_view name) const;
 
 		void SetUniform1i(std::string_view name, int value);
 		void SetUniform4f(std::string_view name, float v0, float v1, float v2, float v3);
@@ -48,6 +48,7 @@ namespace GLImplementations
 		ShaderSources ParseShader();
 		ShaderSources ParseShader(const std::string& source);
 		unsigned int CompileShader(unsigned int type, const std::string& source);
+		unsigned int BuildProgram(const std::string& vertex_source, const std::string& fragment_source);
 		unsigned int CreateShader();
 		unsigned int CreateBasicShader();
 

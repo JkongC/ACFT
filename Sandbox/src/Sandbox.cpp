@@ -139,7 +139,7 @@ public:
 private:
 	std::mutex m_SpriteMtx; // Guards m_Sprite between OnUpdate (main) and OnRender (render).
 	Sprite m_Sprite;
-	Ref<Renderer>& r_Renderer;
+	Ref<Renderer> r_Renderer;
 	Ref<Window> r_Window;
 	Ref<OrthographicCamera> m_Camera;
 	Pos m_SpritePos;

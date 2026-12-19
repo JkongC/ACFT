@@ -52,7 +52,7 @@ namespace ACFT
 
 	void Engine::ReleaseRenderer()
 	{
-		Renderer::Get().reset();
+		Renderer::CleanRenderer();
 	}
 
 	void Engine::ReleaseWindow()

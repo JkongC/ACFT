@@ -134,7 +134,7 @@ namespace ACFT
 
 				if (!vbo.Submit(*vtx))
 				{
-					ACFT_LOG_ERROR("[GLRenderer] A vertex ({} bytes) does not fit in the {} VBO ({} bytes); skipping remaining vertices.",
+					ACFT_LOG_ERROR("[GLRenderer] Vertex submission was rejected (vertex {} bytes, {} VBO {} bytes); check layout/capacity; skipping remaining vertices.",
 						vtx->GetSize(), PrimitiveToString(mode), vbo.GetMaxSize());
 					return;
 				}
@@ -388,6 +388,11 @@ namespace ACFT
 	{
 		Scope<GLShader> shader = MakeScope<GLShader>(shader_path);
 		unsigned int id = TemplateHelper::Variant::Value<unsigned int>(shader->GetIdentifier());
+		if (id == 0)
+		{
+			ACFT_LOG_ERROR("[GLRenderer] Failed to create shader '{}'; it was not cached.", shader_path.string());
+			return id;
+		}
 		m_ShaderCache.try_emplace(id, std::move(*shader));
 		return id;
 	}
@@ -396,6 +401,11 @@ namespace ACFT
 	{
 		Scope<GLShader> shader = MakeScope<GLShader>();
 		unsigned int id = TemplateHelper::Variant::Value<unsigned int>(shader->GetIdentifier());
+		if (id == 0)
+		{
+			ACFT_LOG_ERROR("[GLRenderer] Failed to create the basic shader; it was not cached.");
+			return id;
+		}
 		m_ShaderCache.try_emplace(id, std::move(*shader));
 		return id;
 	}

@@ -59,13 +59,46 @@ namespace ACFT
 		}
 		
 		ShaderLib::s_Shaders.try_emplace("basic", Shader::CreateBasic());
-		
-		for (const auto& file : std::filesystem::recursive_directory_iterator(Config::GetShaderPath()))
+
+		const std::filesystem::path shader_path = Config::GetShaderPath();
+		std::error_code ec;
+		if (std::filesystem::is_directory(shader_path, ec))
 		{
-			ShaderLib::s_Shaders.try_emplace(file.path().stem().string(), Shader::Create(file.path()));
+			for (std::filesystem::recursive_directory_iterator it(shader_path, ec), end;
+				!ec && it != end; it.increment(ec))
+			{
+				if (!it->is_regular_file(ec))
+					continue;
+				Ref<Shader> shader = Shader::Create(it->path());
+				const RenderObjectIdentifier identifier = shader->GetIdentifier();
+				if (auto* id = std::get_if<unsigned int>(&identifier); id != nullptr && *id != 0)
+				{
+					ShaderLib::s_Shaders.try_emplace(it->path().stem().string(), std::move(shader));
+				}
+				else
+				{
+					ACFT_LOG_ERROR("[ShaderLib] Failed to load shader '{}'; it was not registered.", it->path().string());
+				}
+			}
+
+			if (ec)
+				ACFT_LOG_WARN("[ShaderLib] Failed while scanning the shader directory: {}", ec.message());
+		}
+		else
+		{
+			ACFT_LOG_WARN("[ShaderLib] Shader directory '{}' is unavailable; only the basic shader was loaded.", shader_path.string());
 		}
 
 		ShaderLib::s_Initialized = true;
+	}
+
+	void ShaderLib::Cleanup()
+	{
+		// Shader identifiers belong to the renderer's GLShader cache. Drop all
+		// Ref<Shader> handles before that cache is destroyed so a later Init
+		// cannot reuse stale identifiers.
+		ShaderLib::s_Shaders.clear();
+		ShaderLib::s_Initialized = false;
 	}
 
 	Ref<Shader> ShaderLib::GetShader(std::string_view shader_name)
