@@ -1,9 +1,9 @@
 # ACFT 问题与状态
 
-> 类型：常驻 · 状态 ｜ 最近核对：`render_dev` @ `16f905f`，2026-12-20（Asia/Shanghai）
+> 类型：常驻 · 状态 ｜ 最近核对：`render_dev` @ `65efd4f`，2026-12-20（Asia/Shanghai）
 > 用法：ID 是稳定引用，不换号。状态取值：`resolved`（已验证或已不在验收构建）、`partial`（主要部分已做，边界仍在）、`open`（未修）、`known debt`（已接受暂不修）、`frozen`（明确冻结/未接线）。
-> 原始证据统一见[审阅快照的完整问题清单](reviews/2026-12-19.md#findings)，首轮执行见[执行记录](reviews/2026-12-19-execution.md)，2026-12-19 后续见[后续执行快照](reviews/2026-12-19-followup.md#summary)与[鼠标复验补记](reviews/2026-12-19-mouse.md#summary)，2026-12-20 见[渲染健壮性执行快照](reviews/2026-12-20-render-robustness.md#summary)、[事件信息与输入语义执行快照](reviews/2026-12-20-event-api.md#summary)、[序列化与缓冲区安全执行快照](reviews/2026-12-20-serialization.md#summary)与[验证收口执行快照](reviews/2026-12-20-verification.md#summary)。问题不重复展开长证据。
-> [返回文档入口](README.md) · [文档约定](conventions.md) · [当前架构](architecture.md) · [最近计划](plans/2026-12-20-verification.md)
+> 原始证据统一见[审阅快照的完整问题清单](reviews/2026-12-19.md#findings)，首轮执行见[执行记录](reviews/2026-12-19-execution.md)，2026-12-19 后续见[后续执行快照](reviews/2026-12-19-followup.md#summary)与[鼠标复验补记](reviews/2026-12-19-mouse.md#summary)，2026-12-20 见[渲染健壮性执行快照](reviews/2026-12-20-render-robustness.md#summary)、[事件信息与输入语义执行快照](reviews/2026-12-20-event-api.md#summary)、[序列化与缓冲区安全执行快照](reviews/2026-12-20-serialization.md#summary)与[验证收口执行快照](reviews/2026-12-20-verification.md#summary)及[SER-02 修复执行快照](reviews/2026-12-20-ser-02.md#summary)。问题不重复展开长证据。
+> [返回文档入口](README.md) · [文档约定](conventions.md) · [当前架构](architecture.md) · [最近计划](plans/2026-12-20-ser-02.md)
 
 <a id="active"></a>
 ## 仍需关注（open / partial / known debt）
@@ -22,7 +22,6 @@
 | REN-06 | S2 | open | `PerspectiveCamera` 半成品（未 override 纯虚 `OnEvent` 等）；`OrthographicCamera` 只在 scale=1、无旋转等简单情形验证。 |
 | REN-08 | S2 | partial | Image/Atlas/GLTexture 的移动、空数据、RGBA 约束已修；多行 UV 与非 RGBA 转换仍留给后续。 |
 | REN-11 | S2 | open | 无深度测试/剔除/MSAA，DPI、快速 resize 等按原样保留；仅验证单窗口 scale=1 2D。 |
-| SER-02 | S2 | open | **2026-12-20 验证轮新发现**：`ObjDataFile::IsReadable()` 在空/EOF 文件上 `peek()` 后留下 `eofbit`，同一对象随后 `Serialize` 写 0 字节并只记日志；`Clear()` 后可写。复现与建议见[验证快照](reviews/2026-12-20-verification.md#ser-02)。下一步：恢复 `IsReadable` 的流状态（或明确调用约定）并加回归。 |
 | GEN-01 | S2 | partial | Optional/TypeInfo 等未用工具有的问题已随删除消失；Timer 内部 trait、ScopedTimer 的空函数等问题仍在。 |
 | GEN-02 | S2 | open | UUID 偏弱且非线程安全；本轮未改。 |
 | GEN-04 | S3 | open | 日志/配置/FPS/UUID 的细节约定未改（FATAL 不终止、Dist 无日志、FPS 默认不可见等）。 |
@@ -63,6 +62,7 @@
 | REN-10 | S1 | GL 资源移动/析构/销毁顺序已修（`GLShader` 析构、`VAO` 先于 VBO 等）。 |
 | REN-12 | S2 | 标准光标按窗口/类型缓存并析构释放；无边框拖窗仍未启用。 |
 | SER-01 | S2 | **2026-12-20**：`.ado` 格式不变；`ObjDataFile::Open` 失败返回 null，`ReadObj` 校验头/剩余长度/短读/超大长度；`Buffer` 改偏移+memcpy、禁 copy/move、越界 sticky `HasReadError`；`Deserialize` 对 null/坏记录回退空 `DataProvider`；自测 Release 15 项、Debug 全通过，重启读回实机验证（见[本轮快照](reviews/2026-12-20-serialization.md#summary)）。 |
+| SER-02 | S2 | **2026-12-20**：`ObjDataFile::IsReadable()` 在 `peek()` 前保存 `rdstate()`，命中 EOF 后 `clear(state)` 恢复查询前状态，不再留下 `eofbit` 阻塞同对象随后 `Serialize`；保留原有 `failbit`/`badbit`。临时新增 16 条断言（全套 4,092 checks）Release/Debug 通过，旧代码上 5 FAIL；见[SER-02 修复执行快照](reviews/2026-12-20-ser-02.md#summary)。 |
 
 <a id="frozen"></a>
 ## 冻结（frozen）
@@ -82,6 +82,6 @@
 
 - **已补验**：阶段 3 后的真实系统鼠标左键点击（日志 `Sprite moved to pos [x = 811, y = 550]!`、截图位置一致、退出后存档与重启恢复一致）和顶部 80px 手形光标均已通过，见[鼠标复验补记](reviews/2026-12-19-mouse.md#summary)；不再待复验。
 - **Debug GUI**：本轮已确认 Debug Sandbox 进程存活、`MainWindowTitle=Sandbox`、`Responding=True`，并输出 `OpenGL Version: 4.6.0 NVIDIA 581.94`；由于 CUA 对新 exe 路径的访问批准未获响应，未取得 Debug 窗口截图，也未在 Debug 窗口内做交互。Debug 构建的 EVT/REN 自测在无此限制下已运行并通过。
-- **2026-12-20 验证收口**：见[验证收口执行快照](reviews/2026-12-20-verification.md#verification)。临时 MSVC ASan Release / Debug 自测各 4,076 checks 通过；普通 Release `--scale=200` 19.35 秒 / 800,076 checks 通过；受控越界探针确认 ASan 生效。范围限 Buffer/序列化、事件重入、ObjectPool（含 multi_threaded）与 LockfreeQueue 单线程。没有 TSAN、泄漏统计、长时间 GUI soak 或其它线程配置验证；`MEM-06` / `MEM-07` / `EVT-03` 的已知边界仍未修，另新发现 `SER-02`（open）。这些都不能当成已通过。
+- **2026-12-20 验证收口**：见[验证收口执行快照](reviews/2026-12-20-verification.md#verification)。临时 MSVC ASan Release / Debug 自测各 4,076 checks 通过；普通 Release `--scale=200` 19.35 秒 / 800,076 checks 通过；受控越界探针确认 ASan 生效。范围限 Buffer/序列化、事件重入、ObjectPool（含 multi_threaded）与 LockfreeQueue 单线程。没有 TSAN、泄漏统计、长时间 GUI soak 或其它线程配置验证；`MEM-06` / `MEM-07` / `EVT-03` 的已知边界仍未修；验证轮新发现的 `SER-02` 已在后续批次修复（见[SER-02 修复执行快照](reviews/2026-12-20-ser-02.md#summary)）。这些剩余边界不能当成已通过。
 - 其余未验证边界保持[执行记录](reviews/2026-12-19-execution.md#verification)所列：其它线程配置未构建；FBO/非 Sandbox 路径未实际执行；未做精确毫秒帧间隔测量。验证轮之外仍没有 TSAN / 未初始化读检查 / 泄漏统计 / 长时间 GUI soak。
 - 可重现性提醒：`data/` 不在 postbuild 中；Debug 输出目录需要自行准备 `data/pos_data.ado` 才能走 SavePos/LoadPos 的自定义路径（缺失时读取失败会走默认位置，不应作为已验证）。
