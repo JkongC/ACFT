@@ -1,2 +1,2 @@
-call premake5 vs2022
+call premake5 --cc=msc-v145 vs2022
 PAUSE

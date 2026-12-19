@@ -71,24 +71,35 @@ namespace ACFT
 	private:
 		void InitContext();
 
+		static constexpr size_t VertexCapacityFor(Primitive primitive, size_t primitive_count)
+		{
+			if (primitive == Primitive::triangle_fan)
+				return primitive_count > 0 ? primitive_count + 2 : 0;
+			return primitive_count * VertexCountPerPrimitive(primitive);
+		}
+
+		static constexpr size_t IndexCountForVertices(Primitive primitive, size_t vertex_count)
+		{
+			if (primitive == Primitive::triangle_fan)
+				return vertex_count >= 3 ? (vertex_count - 2) * IndexCountPerPrimitive(primitive) : 0;
+
+			const size_t per_primitive = VertexCountPerPrimitive(primitive);
+			return per_primitive == 0 ? 0 : (vertex_count / per_primitive) * IndexCountPerPrimitive(primitive);
+		}
+
 		template<Primitive primitive>
 		void InitBuffers(const VertexBufferLayout& layout)
 		{
 			IndexBuffer index;
-			index.GenerateByMode<primitive>();
+			index.GenerateByMode<primitive>(static_cast<unsigned int>(defaultPrimitivePerDraw));
 
-			if constexpr (primitive == Primitive::triangle_fan)
-			{
-				auto [it, success] = this->m_VBOs.try_emplace(Primitive::triangle_fan, 2 + 3 * defaultPrimitivePerDraw * VertexCountPerPrimitive(Primitive::triangle_fan));
-				auto& vbo = it->second;
-				this->m_VAOs.try_emplace(primitive, layout, vbo, std::move(index));
-			}
-			else
-			{
-				auto [it, success] = this->m_VBOs.try_emplace(primitive, 3 * defaultPrimitivePerDraw * VertexCountPerPrimitive(primitive));
-				auto& vbo = it->second;
-				this->m_VAOs.try_emplace(primitive, layout, vbo, std::move(index));
-			}
+			// VertexBuffer's capacity is in bytes. Size both buffers for the same
+			// number of primitives so every submitted vertex has an index to draw it.
+			const size_t vertex_capacity = VertexCapacityFor(primitive, defaultPrimitivePerDraw);
+			const size_t byte_capacity = vertex_capacity * layout.GetStride();
+			auto [it, success] = this->m_VBOs.try_emplace(primitive, byte_capacity);
+			auto& vbo = it->second;
+			this->m_VAOs.try_emplace(primitive, layout, vbo, std::move(index));
 		}
 
 	private:

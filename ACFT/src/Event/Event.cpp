@@ -5,6 +5,8 @@ module;
 module Event;
 
 import <mutex>;
+import <utility>;
+import <vector>;
 import Log;
 
 namespace ACFT
@@ -111,19 +113,37 @@ namespace ACFT
 			return;
 		}
 
-		auto& map = m_Subscribers[event->GetType()];
-		std::lock_guard<std::mutex> lock(m_Mtx);
-		for (auto it = map.begin(); it != map.end();)
+		// Copy a snapshot of the subscriber list while holding the lock, then call
+		// the callbacks without it. Callbacks may subscribe, unsubscribe or
+		// distribute another event without deadlocking or invalidating iteration.
+		std::vector<std::pair<View<void>, SubscriberFunc>> snapshot;
 		{
-			const auto& [obj_view, callback] = *it;
+			std::lock_guard<std::mutex> lock(m_Mtx);
+			auto map_it = m_Subscribers.find(event->GetType());
+			if (map_it == m_Subscribers.end())
+				return;
+
+			auto& map = map_it->second;
+			for (auto it = map.begin(); it != map.end();)
+			{
+				if (it->first.expired())
+				{
+					it = map.erase(it);
+				}
+				else
+				{
+					snapshot.emplace_back(it->first, it->second);
+					++it;
+				}
+			}
+		}
+
+		for (auto& [obj_view, callback] : snapshot)
+		{
+			// Keep the locked strong reference alive while the callback runs.
 			if (auto sptr = obj_view.lock())
 			{
 				callback(event);
-				++it;
-			}
-			else
-			{
-				it = map.erase(it);
 			}
 		}
 	}

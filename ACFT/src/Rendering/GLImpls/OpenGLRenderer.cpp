@@ -28,6 +28,27 @@ namespace ACFT
 {	
 	using namespace GLImplementations;
 
+	namespace
+	{
+		GLenum ToGLDrawMode(Primitive primitive)
+		{
+			switch (primitive)
+			{
+			case Primitive::point:
+				return GL_POINTS;
+			case Primitive::line:
+				return GL_LINES;
+			case Primitive::triangle:
+			case Primitive::triangle_fan: // Indexed as a triangle list by IndexGenerator<TriangleFan>.
+			case Primitive::square:
+			case Primitive::cube:
+				return GL_TRIANGLES;
+			default:
+				return GL_TRIANGLES;
+			}
+		}
+	}
+
 	OpenGLRenderer::OpenGLRenderer()
 		: m_CurrentPrimitive(cube)
 	{
@@ -42,18 +63,17 @@ namespace ACFT
 			return;
 		}
 
-		bool immediate_draw = false;
-		
-		auto vao_it = this->m_VAOs.find(tesselator.GetMode());
+		const Primitive mode = tesselator.GetMode();
+		auto vao_it = this->m_VAOs.find(mode);
 		if (vao_it == this->m_VAOs.end())
 		{
-			ACFT_LOG_ERROR("[GLRenderer] {} VAO uninitialized!", PrimitiveToString(tesselator.GetMode()));
+			ACFT_LOG_ERROR("[GLRenderer] {} VAO uninitialized!", PrimitiveToString(mode));
 			return;
 		}
-		auto vbo_it = this->m_VBOs.find(tesselator.GetMode());
+		auto vbo_it = this->m_VBOs.find(mode);
 		if (vbo_it == this->m_VBOs.end())
 		{
-			ACFT_LOG_ERROR("[GLRenderer] {} VBO uninitialized!", PrimitiveToString(tesselator.GetMode()));
+			ACFT_LOG_ERROR("[GLRenderer] {} VBO uninitialized!", PrimitiveToString(mode));
 			return;
 		}
 
@@ -80,18 +100,49 @@ namespace ACFT
 		auto [vp_width, vp_height] = m_Window->GetUserAreaSize();
 		shader.SetUniformMat4f("mvp", m_RenderContext.camera->GetVPMatrix(vp_width, vp_height));
 
+		// Draw immediately in call order. A deferred per-primitive flush used to
+		// merge sprites and lose texture/state order; texture and shader state now
+		// stay valid for the duration of this draw.
+		vbo.Clear();
+
+		const auto draw_batch = [&]() -> bool
+		{
+			const size_t index_count = IndexCountForVertices(mode, vbo.GetCurrentVertexCount());
+			if (index_count == 0)
+				return true;
+
+			const size_t index_buffer_count = vao.GetIndexBuffer()->GetCount();
+			if (index_count > index_buffer_count)
+			{
+				ACFT_LOG_ERROR("[GLRenderer] Draw needs {} indices but the {} EBO only has {}; skipping draw.",
+					index_count, PrimitiveToString(mode), index_buffer_count);
+				return false;
+			}
+
+			GLCall(glDrawElements(ToGLDrawMode(mode), static_cast<GLsizei>(index_count), GL_UNSIGNED_INT, nullptr));
+			return true;
+		};
+
 		auto& vertices = tesselator.GetVertices();
 		for (const Scope<Vertex>& vtx : vertices)
 		{
-			while (immediate_draw || !vbo.Submit(*vtx))
+			if (!vbo.Submit(*vtx))
 			{
-				GLCall(glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(vbo.GetCurrentVertexCount() / VertexCountPerPrimitive(tesselator.GetMode()) * IndexCountPerPrimitive(tesselator.GetMode())),
-					GL_UNSIGNED_INT, nullptr));
-
+				if (!draw_batch())
+					return;
 				vbo.Clear();
-				immediate_draw = false;
+
+				if (!vbo.Submit(*vtx))
+				{
+					ACFT_LOG_ERROR("[GLRenderer] A vertex ({} bytes) does not fit in the {} VBO ({} bytes); skipping remaining vertices.",
+						vtx->GetSize(), PrimitiveToString(mode), vbo.GetMaxSize());
+					return;
+				}
 			}
 		}
+
+		draw_batch();
+		vbo.Clear();
 	}
 
 	void OpenGLRenderer::DrawSprite(const Sprite& sprite, float xpos, float ypos, float width, float height)
@@ -218,6 +269,7 @@ namespace ACFT
 		basic_layout.Push<float>(2); // uv coords
 		
 		InitBuffers<Primitive::point>(basic_layout);
+		InitBuffers<Primitive::line>(basic_layout);
 		InitBuffers<Primitive::triangle>(basic_layout);
 		InitBuffers<Primitive::triangle_fan>(basic_layout);
 		InitBuffers<Primitive::square>(basic_layout);
@@ -231,18 +283,6 @@ namespace ACFT
 
 	void OpenGLRenderer::EndScene()
 	{
-		for (auto& [primitive, vao] : m_VAOs)
-		{
-			auto& [p, vbo] = *this->m_VBOs.find(primitive);
-			vao.Bind();
-			vbo.Bind();
-			
-			GLCall(glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(vbo.GetCurrentVertexCount() / VertexCountPerPrimitive(primitive) * IndexCountPerPrimitive(primitive)),
-				GL_UNSIGNED_INT, nullptr));
-
-			vbo.Clear();
-		}
-
 		if (auto event_opt = m_EventQueue.Pop())
 		{
 			Ref<Event> event = event_opt.value();

@@ -234,6 +234,7 @@ namespace ACFT
 			if (!EventRegistry::AssertTypeExists(type))
 				return;
 
+			std::lock_guard<std::mutex> lock(m_Mtx);
 			auto& map = m_Subscribers[type];
 			map[subscriber] = std::move(callback);
 		}
@@ -244,6 +245,7 @@ namespace ACFT
 			if (!EventRegistry::AssertTypeExists(type))
 				return;
 
+			std::lock_guard<std::mutex> lock(m_Mtx);
 			auto& map = m_Subscribers[type];
 			auto it = map.find(subscriber);
 			if (it != map.end())
