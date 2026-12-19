@@ -38,6 +38,8 @@ namespace ACFT::DataFormat
 		ObjDataFile(const std::filesystem::path& file);
 		~ObjDataFile();
 
+		bool IsOpen() const;
+
 		Ref<Buffer> ReadObj();
 
 		void WriteObj(Ref<Buffer> data);
@@ -49,7 +51,6 @@ namespace ACFT::DataFormat
 	private:
 		std::filesystem::path m_Path;
 		std::fstream m_FStream;
-		std::atomic<bool> m_Writing;
 		std::mutex m_Mtx;
 	};
 }

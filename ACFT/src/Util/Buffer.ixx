@@ -1,25 +1,31 @@
 export module ACFT.Buffer;
 
-import Log;
+import <cstring>;
+import <type_traits>;
 
 namespace ACFT
 {
 	export class Buffer
 	{
 	public:
-		Buffer(size_t size)
-			: m_Size(size), m_Data(new char[size])
-			, m_WritePos(m_Data), m_ReadPos(m_Data)
+		explicit Buffer(size_t size)
+			: m_Size(size), m_Data(size != 0 ? new char[size] : nullptr)
 		{ }
+
+		Buffer(const Buffer&) = delete;
+		Buffer& operator=(const Buffer&) = delete;
+		Buffer(Buffer&&) = delete;
+		Buffer& operator=(Buffer&&) = delete;
 
 		~Buffer()
 		{
 			delete[] m_Data;
 		}
 
+		// Bytes successfully written so far (the serialized record length).
 		size_t GetSize() const
 		{
-			return reinterpret_cast<size_t>(m_WritePos) - reinterpret_cast<size_t>(m_Data);
+			return m_WriteOffset;
 		}
 
 		size_t GetMaxSize() const
@@ -27,55 +33,78 @@ namespace ACFT
 			return m_Size;
 		}
 
+		size_t GetRemainingSize() const
+		{
+			return m_ReadOffset <= m_Size ? m_Size - m_ReadOffset : 0;
+		}
+
+		bool HasReadError() const
+		{
+			return m_ReadFailed;
+		}
+
 		void* GetRawData()
+		{
+			return m_Data;
+		}
+
+		const void* GetRawData() const
 		{
 			return m_Data;
 		}
 
 		void* GetReadPos()
 		{
-			return m_ReadPos;
+			return m_Data != nullptr ? m_Data + m_ReadOffset : nullptr;
 		}
 
 		void* GetWritePos()
 		{
-			return m_WritePos;
+			return m_Data != nullptr ? m_Data + m_WriteOffset : nullptr;
 		}
 
 		/**
 		 * Directly write binary data into the buffer.
-		 * 
-		 * \param data The data that can be directly written.
+		 *
 		 * \return Whether the operation is successful. False if the buffer is out of space.
 		 */
 		template<typename T>
 		bool WriteRaw(const T& data)
 		{
-			if (reinterpret_cast<char*>(m_WritePos) + sizeof(T) > reinterpret_cast<char*>(m_Data) + m_Size)
+			static_assert(std::is_trivially_copyable_v<T>, "Buffer::WriteRaw requires a trivially copyable type");
+			if (m_WriteOffset > m_Size || sizeof(T) > m_Size - m_WriteOffset)
 				return false;
 
-			*reinterpret_cast<T*>(m_WritePos) = data;
-			m_WritePos = reinterpret_cast<void*>(reinterpret_cast<char*>(m_WritePos) + sizeof(T));
-
+			std::memcpy(m_Data + m_WriteOffset, &data, sizeof(T));
+			m_WriteOffset += sizeof(T);
 			return true;
 		}
 
+		/**
+		 * Copy binary data out of the buffer. On an out-of-range read, set the sticky
+		 * read-error flag, leave the cursor unchanged and return a value-initialized T.
+		 */
 		template<typename T>
 		T ReadRaw()
 		{
-			if (reinterpret_cast<char*>(m_ReadPos) + sizeof(T) > reinterpret_cast<char*>(m_Data) + m_Size)
-				return T{};
+			static_assert(std::is_trivially_copyable_v<T>, "Buffer::ReadRaw requires a trivially copyable type");
+			T value{};
+			if (m_ReadOffset > m_Size || sizeof(T) > m_Size - m_ReadOffset)
+			{
+				m_ReadFailed = true;
+				return value;
+			}
 
-			T* data = reinterpret_cast<T*>(m_ReadPos);
-			m_ReadPos = reinterpret_cast<void*>(reinterpret_cast<char*>(m_ReadPos) + sizeof(T));
-
-			return *data;
+			std::memcpy(&value, m_Data + m_ReadOffset, sizeof(T));
+			m_ReadOffset += sizeof(T);
+			return value;
 		}
 
 	private:
-		void* m_Data;
-		size_t m_Size;
-		void* m_WritePos;
-		void* m_ReadPos;
+		char* m_Data{ nullptr };
+		size_t m_Size{ 0 };
+		size_t m_WriteOffset{ 0 };
+		size_t m_ReadOffset{ 0 };
+		bool m_ReadFailed{ false };
 	};
 }
