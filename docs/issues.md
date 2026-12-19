@@ -1,9 +1,9 @@
 # ACFT 问题与状态
 
-> 类型：常驻 · 状态 ｜ 最近核对：`render_dev` @ `65efd4f`，2026-12-20（Asia/Shanghai）
+> 类型：常驻 · 状态 ｜ 最近核对：`render_dev` @ `d30bce3`，2026-12-20（Asia/Shanghai）
 > 用法：ID 是稳定引用，不换号。状态取值：`resolved`（已验证或已不在验收构建）、`partial`（主要部分已做，边界仍在）、`open`（未修）、`known debt`（已接受暂不修）、`frozen`（明确冻结/未接线）。
-> 原始证据统一见[审阅快照的完整问题清单](reviews/2026-12-19.md#findings)，首轮执行见[执行记录](reviews/2026-12-19-execution.md)，2026-12-19 后续见[后续执行快照](reviews/2026-12-19-followup.md#summary)与[鼠标复验补记](reviews/2026-12-19-mouse.md#summary)，2026-12-20 见[渲染健壮性执行快照](reviews/2026-12-20-render-robustness.md#summary)、[事件信息与输入语义执行快照](reviews/2026-12-20-event-api.md#summary)、[序列化与缓冲区安全执行快照](reviews/2026-12-20-serialization.md#summary)与[验证收口执行快照](reviews/2026-12-20-verification.md#summary)及[SER-02 修复执行快照](reviews/2026-12-20-ser-02.md#summary)。问题不重复展开长证据。
-> [返回文档入口](README.md) · [文档约定](conventions.md) · [当前架构](architecture.md) · [最近计划](plans/2026-12-20-ser-02.md)
+> 原始证据统一见[审阅快照的完整问题清单](reviews/2026-12-19.md#findings)，首轮执行见[执行记录](reviews/2026-12-19-execution.md)，2026-12-19 后续见[后续执行快照](reviews/2026-12-19-followup.md#summary)与[鼠标复验补记](reviews/2026-12-19-mouse.md#summary)，2026-12-20 见[渲染健壮性执行快照](reviews/2026-12-20-render-robustness.md#summary)、[事件信息与输入语义执行快照](reviews/2026-12-20-event-api.md#summary)、[序列化与缓冲区安全执行快照](reviews/2026-12-20-serialization.md#summary)与[验证收口执行快照](reviews/2026-12-20-verification.md#summary)及[SER-02 修复执行快照](reviews/2026-12-20-ser-02.md#summary)、[工具边界收口执行快照](reviews/2026-12-20-util-boundaries.md#summary)。问题不重复展开长证据。
+> [返回文档入口](README.md) · [文档约定](conventions.md) · [当前架构](architecture.md) · [最近计划](plans/2026-12-20-util-boundaries.md)
 
 <a id="active"></a>
 ## 仍需关注（open / partial / known debt）
@@ -14,10 +14,9 @@
 | RUN-05 | S1 | known debt | GLFW 窗口/事件/GL 上下文在渲染线程，未迁回主线程（决策 3）；本机默认路径已实测，不作跨平台/任意驱动保证。 |
 | RUN-06 | S2 | partial | 主线程 OnUpdate 每轮 `sleep_for(1ms)` 仅降低 CPU 空转；仍无固定步长、帧同步。需要时另立计划。 |
 | EVT-01 | S2 | partial | 已删无消费者的 `ScrollCallback`；事件仍为同步直接分发，`QueueEvent/PollEvent` 未使用，resize 队列仍每帧最多 Pop 一条，`SCROLL` 无来源。下一步：明确保持同步或接入队列/滚动/批量 resize。 |
-| EVT-03 | S2 | open | 全局事件 registry 与事件类型注册表无跨线程锁，内置事件名为空。默认单线程事件域下不触发；需要跨线程事件/更好日志时再修。 |
+| EVT-03 | S2 | open | **2026-12-20**：5 个内置事件类型已补 `Name(...)`；源码/架构注明支持配置为单一（render 线程）事件域，仍无跨线程锁。下一步：跨线程事件时再做锁/每线程队列。 |
 | MEM-05 | S3 | open | `PtrWrapper/RefCast/GetRawPtr/ViewEqual` 对自有指针基本不可用，未删除或修。 |
-| MEM-06 | S2 | open | `ObjectPool` 的池外指针/边界/回收等边界问题未改；当前只应作为事件池使用。 |
-| MEM-07 | S2 | open | `LockfreeQueue` 回收/ABA、未用 `Emplace` 分支等问题未改；当前引用路径有限。 |
+| MEM-07 | S2 | open | **2026-12-20**：已删未用的 `Emplace`、`AtomicScopeNode` 与 `QueueNodeType`，只保留 `Ref<T>` 路径并注明 Push/Pop 必须串行；并发回收/ABA 与 hazard/epoch 未修，仍 open。 |
 | MEM-08 | S2 | partial | `Optional` 已删除；`VectorRef` 的问题仍在，随 RenderPipeline 冻结。 |
 | REN-06 | S2 | open | `PerspectiveCamera` 半成品（未 override 纯虚 `OnEvent` 等）；`OrthographicCamera` 只在 scale=1、无旋转等简单情形验证。 |
 | REN-08 | S2 | partial | Image/Atlas/GLTexture 的移动、空数据、RGBA 约束已修；多行 UV 与非 RGBA 转换仍留给后续。 |
@@ -63,6 +62,7 @@
 | REN-12 | S2 | 标准光标按窗口/类型缓存并析构释放；无边框拖窗仍未启用。 |
 | SER-01 | S2 | **2026-12-20**：`.ado` 格式不变；`ObjDataFile::Open` 失败返回 null，`ReadObj` 校验头/剩余长度/短读/超大长度；`Buffer` 改偏移+memcpy、禁 copy/move、越界 sticky `HasReadError`；`Deserialize` 对 null/坏记录回退空 `DataProvider`；自测 Release 15 项、Debug 全通过，重启读回实机验证（见[本轮快照](reviews/2026-12-20-serialization.md#summary)）。 |
 | SER-02 | S2 | **2026-12-20**：`ObjDataFile::IsReadable()` 在 `peek()` 前保存 `rdstate()`，命中 EOF 后 `clear(state)` 恢复查询前状态，不再留下 `eofbit` 阻塞同对象随后 `Serialize`；保留原有 `failbit`/`badbit`。临时新增 16 条断言（全套 4,092 checks）Release/Debug 通过，旧代码上 5 FAIL；见[SER-02 修复执行快照](reviews/2026-12-20-ser-02.md#summary)。 |
+| MEM-06 | S2 | **2026-12-20**：`IsInPool` 改 `uintptr_t` 地址区间 + 槽步长，排除 one-past-end；池满回退用对齐全局分配并记录在锁保护集合中；空/外部指针与 double free 只 warn 忽略；删除未用的 Ext/PoolCapacity 与 `vector<bool>` 分支。新增边界回归与原有压力通过，见[工具边界收口执行快照](reviews/2026-12-20-util-boundaries.md#summary)。 |
 
 <a id="frozen"></a>
 ## 冻结（frozen）
@@ -82,6 +82,7 @@
 
 - **已补验**：阶段 3 后的真实系统鼠标左键点击（日志 `Sprite moved to pos [x = 811, y = 550]!`、截图位置一致、退出后存档与重启恢复一致）和顶部 80px 手形光标均已通过，见[鼠标复验补记](reviews/2026-12-19-mouse.md#summary)；不再待复验。
 - **Debug GUI**：本轮已确认 Debug Sandbox 进程存活、`MainWindowTitle=Sandbox`、`Responding=True`，并输出 `OpenGL Version: 4.6.0 NVIDIA 581.94`；由于 CUA 对新 exe 路径的访问批准未获响应，未取得 Debug 窗口截图，也未在 Debug 窗口内做交互。Debug 构建的 EVT/REN 自测在无此限制下已运行并通过。
-- **2026-12-20 验证收口**：见[验证收口执行快照](reviews/2026-12-20-verification.md#verification)。临时 MSVC ASan Release / Debug 自测各 4,076 checks 通过；普通 Release `--scale=200` 19.35 秒 / 800,076 checks 通过；受控越界探针确认 ASan 生效。范围限 Buffer/序列化、事件重入、ObjectPool（含 multi_threaded）与 LockfreeQueue 单线程。没有 TSAN、泄漏统计、长时间 GUI soak 或其它线程配置验证；`MEM-06` / `MEM-07` / `EVT-03` 的已知边界仍未修；验证轮新发现的 `SER-02` 已在后续批次修复（见[SER-02 修复执行快照](reviews/2026-12-20-ser-02.md#summary)）。这些剩余边界不能当成已通过。
+- **2026-12-20 验证收口**：见[验证收口执行快照](reviews/2026-12-20-verification.md#verification)。临时 MSVC ASan Release / Debug 自测各 4,076 checks 通过；普通 Release `--scale=200` 19.35 秒 / 800,076 checks 通过；受控越界探针确认 ASan 生效。范围限 Buffer/序列化、事件重入、ObjectPool（含 multi_threaded）与 LockfreeQueue 单线程。没有 TSAN、泄漏统计、长时间 GUI soak 或其它线程配置验证。验证轮时仍开放的 `MEM-06` 与验证轮新发现的 `SER-02` 已在后续批次修复（见[SER-02 修复执行快照](reviews/2026-12-20-ser-02.md#summary)、[工具边界收口执行快照](reviews/2026-12-20-util-boundaries.md#summary)）；`MEM-07` / `EVT-03` 后来只做了无选型清理，边界仍 open。这些未验证边界不能当成已通过。
+- **2026-12-20 工具边界收口**：见[工具边界收口执行快照](reviews/2026-12-20-util-boundaries.md#verification)。临时 selftest 4,097 checks 在 Release / Debug 与 ASan Release 通过；最终 clean Rebuild 0 error / 0 warning。`MEM-06` 转 resolved；`MEM-07` / `EVT-03` 只做无选型清理，边界仍 open；`EVT-01` 待所有者选型、未做。
 - 其余未验证边界保持[执行记录](reviews/2026-12-19-execution.md#verification)所列：其它线程配置未构建；FBO/非 Sandbox 路径未实际执行；未做精确毫秒帧间隔测量。验证轮之外仍没有 TSAN / 未初始化读检查 / 泄漏统计 / 长时间 GUI soak。
 - 可重现性提醒：`data/` 不在 postbuild 中；Debug 输出目录需要自行准备 `data/pos_data.ado` 才能走 SavePos/LoadPos 的自定义路径（缺失时读取失败会走默认位置，不应作为已验证）。

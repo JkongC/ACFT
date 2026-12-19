@@ -1,8 +1,8 @@
 # ACFT 架构与运行事实
 
-> 类型：常驻 · 事实 ｜ 最近核对：`render_dev` @ `65efd4f`，2026-12-20（Asia/Shanghai）
-> 范围：Windows + MSVC v145 + C++23 命名模块，默认 `ACFT_RENDER_THREAD`（Render-only）路径。问题状态见 [issues.md](issues.md)，证据见[审阅快照](reviews/2026-12-19.md)、[2026-12-19 后续执行](reviews/2026-12-19-followup.md)、[鼠标复验补记](reviews/2026-12-19-mouse.md)、[2026-12-20 渲染健壮性执行](reviews/2026-12-20-render-robustness.md)、[事件信息与输入语义执行](reviews/2026-12-20-event-api.md)、[序列化与缓冲区安全执行](reviews/2026-12-20-serialization.md)与[验证收口执行](reviews/2026-12-20-verification.md)、[SER-02 修复执行](reviews/2026-12-20-ser-02.md)。
-> [返回文档入口](README.md) · [文档约定](conventions.md) · [问题与状态](issues.md) · [最近计划](plans/2026-12-20-ser-02.md)
+> 类型：常驻 · 事实 ｜ 最近核对：`render_dev` @ `d30bce3`，2026-12-20（Asia/Shanghai）
+> 范围：Windows + MSVC v145 + C++23 命名模块，默认 `ACFT_RENDER_THREAD`（Render-only）路径。问题状态见 [issues.md](issues.md)，证据见[审阅快照](reviews/2026-12-19.md)、[2026-12-19 后续执行](reviews/2026-12-19-followup.md)、[鼠标复验补记](reviews/2026-12-19-mouse.md)、[2026-12-20 渲染健壮性执行](reviews/2026-12-20-render-robustness.md)、[事件信息与输入语义执行](reviews/2026-12-20-event-api.md)、[序列化与缓冲区安全执行](reviews/2026-12-20-serialization.md)与[验证收口执行](reviews/2026-12-20-verification.md)、[SER-02 修复执行](reviews/2026-12-20-ser-02.md)、[工具边界收口执行](reviews/2026-12-20-util-boundaries.md)。
+> [返回文档入口](README.md) · [文档约定](conventions.md) · [问题与状态](issues.md) · [最近计划](plans/2026-12-20-util-boundaries.md)
 
 <a id="position"></a>
 ## 定位与支持边界
@@ -50,8 +50,8 @@
 <a id="events"></a>
 ## 事件与输入
 
-- 内置事件类型 `MOUSE_POS`、`MOUSE_BUTTON`、`KEY`、`WINDOW_RESIZE`、`SCROLL` 在 `Event.ixx` 注册；`Event` 是 `EventManager::m_AllEvents`（静态 `entt::registry`）里的实体，信息作为组件由 `GetInfo<T>()` 取得（返回 `const T*`，可空，调用处须判空）。`AttachInfo` 用 `std::remove_cvref_t` 规范化模板类型，左值与显式模板实参都能保存；`Const()` 后 `AttachInfo` 被拒绝。类型注册表与全局事件 registry 都没有额外的跨线程锁。
-- 实际链路同步：GLFW 回调直接调用 `EventManager::Global().DistributeEvent(...)`；`QueueEvent` / `PollEvent` 没有实际消费者，`ScrollCallback` 已删除（`SCROLL` 类型保留，但没有事件来源）。`Renderer::m_EventQueue` 仍用于 resize，`EndScene` 每帧最多 Pop 一条。
+- 内置事件类型 `MOUSE_POS`、`MOUSE_BUTTON`、`KEY`、`WINDOW_RESIZE`、`SCROLL` 在 `Event.ixx` 注册；`Event` 是 `EventManager::m_AllEvents`（静态 `entt::registry`）里的实体，信息作为组件由 `GetInfo<T>()` 取得（返回 `const T*`，可空，调用处须判空）。`AttachInfo` 用 `std::remove_cvref_t` 规范化模板类型，左值与显式模板实参都能保存；`Const()` 后 `AttachInfo` 被拒绝。5 个内置类型都设置了 `Name`（名称与常量同名）；类型注册表与全局事件 registry 都没有额外的跨线程锁，支持配置是单一（render 线程）事件域。
+- 实际链路同步：GLFW 回调直接调用 `EventManager::Global().DistributeEvent(...)`；`QueueEvent` / `PollEvent` 没有实际消费者，`ScrollCallback` 已删除（`SCROLL` 类型保留，但没有事件来源）。`Renderer::m_EventQueue` 仍用于 resize，`EndScene` 每帧最多 Pop 一条。`LockfreeQueue` 只在调用方串行访问的前提下使用（`Pop` 立即 retire 节点，无 hazard/epoch），不能作为并发队列。
 - 订阅 key 是弱 `View<void>`，回调是 `std::function`；`Subscribe`/`Unsubscribe` 在 `m_Mtx` 内；`DistributeEvent` 在锁内清理已过期 key 并复制 `(View, callback)` 快照，释放锁后逐个 `View::lock()` 调用回调。**回调中可以再次 Subscribe/Unsubscribe/DistributeEvent**；分发开始时已存在的订阅者按快照被调用，之后的变更从下一次分发生效。
 - `Application::Create<T>` 与 `LayerStack::Create()` 为全部事件类型注册回调；Application 回调只捕获裸指针、依靠弱 key 防悬垂。`LayerStack::DispatchEvent` 从栈顶向下，调用 `Layer::OnEvent`，遇到 `WillConsume` 停止。
 - `KeyInfo.keycode` / `MouseButtonInfo.keycode` 保存 GLFW 原始码；`pressed` 仅在 press 为 true（兼容字段），新增的 `InputAction action` 区分 `release` / `press` / `repeat`（GLFW 回调映射）。Sandbox 的 ESC 与左键释放按 `action == release` 判断。`GetCursorPos` / `IsKeyDown` 是独立的 GLFW 查询。
@@ -72,7 +72,7 @@
 
 - `Scope<T>` 唯一所有权；`Ref<T>` 强引用（控制块 refs/weak_refs 原子计数，`MakeRef`/`AllocateMakeRef` 合并分配）；`View<T>` 弱引用，`lock()` 用控制块 CAS 原子检查存活并加引用，过期返回空 `Ref`。一次性验证在 Debug/Release 均为 153 checks / 0 failures（见[执行记录](reviews/2026-12-19-execution.md#decision-4)）；不构成并发使用所有 API 的保证。
 - 主要所有者：`Engine::s_App` 持 Application，`Engine::s_Window` 持 Window；`LayerStack` 持 Layer；`MyLayer` 持自己的 `Ref<Window>`、`Ref<Renderer>`、相机与 Sprite；`Renderer` 持 Window、`m_RenderContext` 的相机/shader 及 GL 资源缓存；`ShaderLib` 持 Shader；事件订阅 key 为弱 View。
-- `ObjectPool`（事件池 1000 槽）、`LockfreeQueue`、`VectorRef`、`Buffer` 保留；其未修边界（如 Pool/LockfreeQueue 回收、ObjectPool 指针边界）仍见 [issues.md](issues.md)。
+- `ObjectPool`（事件池 1000 槽）、`LockfreeQueue`、`VectorRef`、`Buffer` 保留。`ObjectPool` 的地址边界、回退块与重复释放已收口（MEM-06，见[工具边界收口执行快照](reviews/2026-12-20-util-boundaries.md#summary)）；`LockfreeQueue` 只保留 `Ref<T>` 的串行用法，删除了 `Emplace`/Scope 分支，并发回收/ABA 仍未修（MEM-07）。其余见 [issues.md](issues.md)。
 
 <a id="serialization"></a>
 ## 序列化与存档
@@ -97,3 +97,4 @@
 - 2026-12-20 序列化批次：SER-01（`.ado` 读边界、`Buffer`、`Deserialize` 失败回退）的修改、自测与最终回归见[序列化与缓冲区安全执行快照](reviews/2026-12-20-serialization.md#summary)。
 - 2026-12-20 验证收口：临时 MSVC ASan Release / Debug 4,076 checks、普通 Release `--scale=200` 19.35 秒高频回归、受控越界探针与复原后 clean Rebuild 见[验证收口执行快照](reviews/2026-12-20-verification.md#summary)；不改生产代码。
 - 2026-12-20 SER-02 修复：`IsReadable` 在 EOF 查询后恢复流状态、新增 16 条断言（全套 4,092 checks）与最终 clean Rebuild 见[SER-02 修复执行快照](reviews/2026-12-20-ser-02.md#summary)。
+- 2026-12-20 工具边界收口：MEM-06 的 ObjectPool 边界修复、MEM-07/EVT-03 的无选型清理与事件名（4,097 checks、ASan Release、最终 clean Rebuild）见[工具边界收口执行快照](reviews/2026-12-20-util-boundaries.md#summary)。
