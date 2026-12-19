@@ -1,8 +1,8 @@
 # ACFT 架构与运行事实
 
 > 类型：常驻 · 事实 ｜ 最近核对：`render_dev` @ `16f905f`，2026-12-20（Asia/Shanghai）
-> 范围：Windows + MSVC v145 + C++23 命名模块，默认 `ACFT_RENDER_THREAD`（Render-only）路径。问题状态见 [issues.md](issues.md)，证据见[审阅快照](reviews/2026-12-19.md)、[2026-12-19 后续执行](reviews/2026-12-19-followup.md)、[鼠标复验补记](reviews/2026-12-19-mouse.md)、[2026-12-20 渲染健壮性执行](reviews/2026-12-20-render-robustness.md)、[事件信息与输入语义执行](reviews/2026-12-20-event-api.md)与[序列化与缓冲区安全执行](reviews/2026-12-20-serialization.md)。
-> [返回文档入口](README.md) · [文档约定](conventions.md) · [问题与状态](issues.md) · [最近计划](plans/2026-12-20-serialization.md)
+> 范围：Windows + MSVC v145 + C++23 命名模块，默认 `ACFT_RENDER_THREAD`（Render-only）路径。问题状态见 [issues.md](issues.md)，证据见[审阅快照](reviews/2026-12-19.md)、[2026-12-19 后续执行](reviews/2026-12-19-followup.md)、[鼠标复验补记](reviews/2026-12-19-mouse.md)、[2026-12-20 渲染健壮性执行](reviews/2026-12-20-render-robustness.md)、[事件信息与输入语义执行](reviews/2026-12-20-event-api.md)、[序列化与缓冲区安全执行](reviews/2026-12-20-serialization.md)与[验证收口执行](reviews/2026-12-20-verification.md)。
+> [返回文档入口](README.md) · [文档约定](conventions.md) · [问题与状态](issues.md) · [最近计划](plans/2026-12-20-verification.md)
 
 <a id="position"></a>
 ## 定位与支持边界
@@ -78,7 +78,7 @@
 ## 序列化与存档
 
 - `.ado` 记录格式仍为 `[size_t len][bytes]`（本机 64 位为 8 字节长度头），无魔数/版本/校验/记录数；`PLAIN_CODEC<T>` 直接写 `sizeof(T)` 原始字节，只适用于同 ABI、无 padding 的 trivially-copyable POD（当前 `Pos` 为两个 float）。没有升级格式。
-- `ObjDataFile::Open` 在目录/文件创建或打开失败时返回 `nullptr`（对象仍有 `IsOpen()`）；`ReadObj` 校验完整长度头、文件剩余字节、`streamsize` 上限与短读，失败记日志返回 `nullptr`；`WriteObj` 检查流/buffer 有效性；`Clear` 关闭旧流、清状态、以 trunc 重新打开并定位 0。`IsReadable` 要求流已打开且非 bad 后 `peek()!=EOF`。
+- `ObjDataFile::Open` 在目录/文件创建或打开失败时返回 `nullptr`（对象仍有 `IsOpen()`）；`ReadObj` 校验完整长度头、文件剩余字节、`streamsize` 上限与短读，失败记日志返回 `nullptr`；`WriteObj` 检查流/buffer 有效性；`Clear` 关闭旧流、清状态、以 trunc 重新打开并定位 0。`IsReadable` 要求流已打开且非 bad 后 `peek()!=EOF`；**SER-02（open）**：在空/EOF 文件上调用它会因 `peek` 留下 `eofbit`，同一对象随后 `Serialize` 写 0 字节，直到 `Clear()` 重新开流（见[验证收口执行快照](reviews/2026-12-20-verification.md#ser-02)）。
 - `Buffer` 用字节偏移 + `std::memcpy` 读写，禁 copy/move；`ReadRaw` 越界设置 sticky `HasReadError`、游标不动并返回 `T{}`；`Deserialize` 在文件为空、`ReadObj` 返回空或 `HasReadError` 时返回空 `DataProvider`，因此调用方的 `.Or(default)` 生效。`Serialize` 对 null 文件或空编码结果记日志并返回。Sandbox 的 `LoadPos`/`SavePos` 使用这套 `PLAIN_CODEC<Pos>` 路径。
 
 <a id="sandbox"></a>
@@ -95,3 +95,4 @@
 - 2026-12-20 批次：REN-05（shader）、REN-07（Vertex 布局）、RUN-07（退出期引用）的修改、自测与最终 clean Rebuild 见[渲染健壮性执行快照](reviews/2026-12-20-render-robustness.md#summary)。
 - 2026-12-20 事件批次：EVT-04（事件信息 API）与 EVT-05（`InputAction`）的修改、自测与最终回归见[事件信息与输入语义执行快照](reviews/2026-12-20-event-api.md#summary)。
 - 2026-12-20 序列化批次：SER-01（`.ado` 读边界、`Buffer`、`Deserialize` 失败回退）的修改、自测与最终回归见[序列化与缓冲区安全执行快照](reviews/2026-12-20-serialization.md#summary)。
+- 2026-12-20 验证收口：临时 MSVC ASan Release / Debug 4,076 checks、普通 Release `--scale=200` 19.35 秒高频回归、受控越界探针与复原后 clean Rebuild 见[验证收口执行快照](reviews/2026-12-20-verification.md#summary)；不改生产代码。

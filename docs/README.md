@@ -6,12 +6,13 @@
 
 - 记录日期：2026-12-20（Asia/Shanghai）
 - 代码基线：分支 `render_dev`，`16f905f`（2026-12-20 序列化安全提交；前序 `7a670fc`、`9148bbc`、`ee2971b`、`62b916b`，原审阅基线 `6ce6db6`）
-- 最新记录：[序列化与缓冲区安全执行快照](reviews/2026-12-20-serialization.md#summary)；此前有[事件信息与输入语义执行快照](reviews/2026-12-20-event-api.md#summary)、[渲染健壮性执行快照](reviews/2026-12-20-render-robustness.md#summary)、[鼠标复验补记](reviews/2026-12-19-mouse.md#summary)、[后续执行快照](reviews/2026-12-19-followup.md#summary)、[提交记录](reviews/2026-12-19-commit.md#summary)与[执行记录](reviews/2026-12-19-execution.md#summary)
+- 最新记录：[验证收口执行快照](reviews/2026-12-20-verification.md#summary)；此前有[序列化与缓冲区安全执行快照](reviews/2026-12-20-serialization.md#summary)、[事件信息与输入语义执行快照](reviews/2026-12-20-event-api.md#summary)、[渲染健壮性执行快照](reviews/2026-12-20-render-robustness.md#summary)、[鼠标复验补记](reviews/2026-12-19-mouse.md#summary)、[后续执行快照](reviews/2026-12-19-followup.md#summary)、[提交记录](reviews/2026-12-19-commit.md#summary)与[执行记录](reviews/2026-12-19-execution.md#summary)
 - 构建：VS 18 / v145 下 Release 与 Debug 均 clean Rebuild 通过（0 error / 0 warning）；[build.bat](../build.bat) 默认使用 `--cc=msc-v145 vs2022`
 - 运行：默认 Release Sandbox 启动、六帧动画、真实系统鼠标左键点击移动、顶部 80px 手形光标、ESC 退出、保存与重启恢复均已实测
 - 验收边界：只验收 Windows + MSVC + 默认 `ACFT_RENDER_THREAD`；UI/Maths 源码保留但不参与构建；GLFW 跨线程仍是 `RUN-05` 已知架构债
-- 已修问题：`EVT-02`、`REN-02`、`REN-03`（2026-12-19）；`REN-05`、`REN-07`、`RUN-07`（2026-12-20）；`EVT-04`、`EVT-05`（2026-12-20 事件批次）；`SER-01`（2026-12-20 序列化批次）。其余状态以 [issues.md](issues.md) 为准
-- 文档状态：已按[拆分方案](reviews/2026-12-19-doc-split.md)拆出常驻文档；[12-19 计划](plan.md)、[12-20 渲染计划](plans/2026-12-20-render-robustness.md)、[12-20 事件计划](plans/2026-12-20-event-api.md)与[12-20 序列化计划](plans/2026-12-20-serialization.md)均已完成
+- 已修问题：`EVT-02`、`REN-02`、`REN-03`（2026-12-19）；`REN-05`、`REN-07`、`RUN-07`（2026-12-20）；`EVT-04`、`EVT-05`（2026-12-20 事件批次）；`SER-01`（2026-12-20 序列化批次）。验证轮新发现 `SER-02`（S2，open）；其余状态以 [issues.md](issues.md) 为准
+- 验证：2026-12-20 完成临时 MSVC ASan Release / Debug 自测（各 4,076 checks）与普通 Release `--scale=200` 高频回归（19.35 s / 800,076 checks）；受控越界探针确认 ASan 生效；未改生产代码
+- 文档状态：已按[拆分方案](reviews/2026-12-19-doc-split.md)拆出常驻文档；[12-19 计划](plan.md)、[12-20 渲染计划](plans/2026-12-20-render-robustness.md)、[12-20 事件计划](plans/2026-12-20-event-api.md)、[12-20 序列化计划](plans/2026-12-20-serialization.md)与[12-20 验证计划](plans/2026-12-20-verification.md)均已完成
 
 ## 一句话理解
 
@@ -36,6 +37,7 @@ Renderer → OpenGLRenderer → Window(OpenGLWindow) + Camera / ShaderLib / Atla
 - 2026-12-20：见[渲染健壮性执行快照](reviews/2026-12-20-render-robustness.md#verification)，含 REN-05/REN-07/RUN-07 的自测与最终 clean Rebuild。
 - 2026-12-20 事件批次：见[事件信息与输入语义执行快照](reviews/2026-12-20-event-api.md#verification)，含 EVT-04 自测与 EVT-05 系统输入回归。
 - 2026-12-20 序列化批次：见[序列化与缓冲区安全执行快照](reviews/2026-12-20-serialization.md#verification)，含 SER-01 的 15 项自测与实机存档回归。
+- 2026-12-20 验证收口：见[验证收口执行快照](reviews/2026-12-20-verification.md#verification)，含临时 ASan Release / Debug、`--scale=200` 高频回归、受控越界探针与复原后 clean Rebuild。
 - 复核命令、数据目录与配置边界见[架构事实](architecture.md#build)。
 - 未验证项见 [issues.md 的未验证清单](issues.md#unverified)。
 
@@ -48,6 +50,7 @@ Renderer → OpenGLRenderer → Window(OpenGLWindow) + Camera / ShaderLib / Atla
 | [plans/2026-12-20-render-robustness.md](plans/2026-12-20-render-robustness.md) | 常驻 · 计划 | 2026-12-20 的 REN-05/REN-07/RUN-07 范围、验收与完成结果 |
 | [plans/2026-12-20-event-api.md](plans/2026-12-20-event-api.md) | 常驻 · 计划 | 2026-12-20 的 EVT-04/EVT-05 范围、验收与完成结果 |
 | [plans/2026-12-20-serialization.md](plans/2026-12-20-serialization.md) | 常驻 · 计划 | 2026-12-20 的 SER-01 范围、验收与完成结果 |
+| [plans/2026-12-20-verification.md](plans/2026-12-20-verification.md) | 常驻 · 计划 | 2026-12-20 的 ASan / 高频回归验证范围、验收与完成结果 |
 | [plan.md](plan.md) | 常驻 · 计划（已完成） | 2026-12-19 批次的文档拆分、build.bat、EVT/REN 与鼠标复验 |
 | [conventions.md](conventions.md) | 常驻 · 规则 | 文档类型、命名、引用与维护流程 |
 | [reviews/2026-12-19-followup.md](reviews/2026-12-19-followup.md) | 快照 · 本轮后续执行 | 文档拆分、build.bat、EVT-02/REN-02/REN-03 与验证 |
@@ -55,6 +58,7 @@ Renderer → OpenGLRenderer → Window(OpenGLWindow) + Camera / ShaderLib / Atla
 | [reviews/2026-12-20-render-robustness.md](reviews/2026-12-20-render-robustness.md) | 快照 · 渲染健壮性 | REN-05、REN-07、RUN-07 修复与回归 |
 | [reviews/2026-12-20-event-api.md](reviews/2026-12-20-event-api.md) | 快照 · 事件与输入 | EVT-04、EVT-05 修复与系统输入回归 |
 | [reviews/2026-12-20-serialization.md](reviews/2026-12-20-serialization.md) | 快照 · 序列化安全 | SER-01 `.ado`/Buffer 读取边界与回归 |
+| [reviews/2026-12-20-verification.md](reviews/2026-12-20-verification.md) | 快照 · 验证收口 | ASan 生效、高频压力、新发现 SER-02 与复原重建 |
 
 ## 历史快照索引
 
@@ -70,6 +74,7 @@ Renderer → OpenGLRenderer → Window(OpenGLWindow) + Camera / ShaderLib / Atla
 | 2026-12-20 | [渲染健壮性执行快照](reviews/2026-12-20-render-robustness.md) | REN-05 shader、REN-07 Vertex 布局、RUN-07 引用与最终回归 |
 | 2026-12-20 | [事件信息与输入语义执行快照](reviews/2026-12-20-event-api.md) | EVT-04 AttachInfo/const、EVT-05 InputAction 与系统输入回归 |
 | 2026-12-20 | [序列化与缓冲区安全执行快照](reviews/2026-12-20-serialization.md) | SER-01 `.ado` 读取校验、Buffer memcpy/错误标志与存档回归 |
+| 2026-12-20 | [验证收口执行快照](reviews/2026-12-20-verification.md) | 临时 MSVC ASan 检查、`--scale=200` 高频回归、SER-02 新发现与 clean Rebuild |
 
 后续候选与待修项见 [issues.md](issues.md)；各批计划均已完成。
 历史快照只作证据，不改写结论；文档维护规则见[文档约定](conventions.md)。
