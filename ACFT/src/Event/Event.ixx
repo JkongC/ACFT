@@ -202,6 +202,9 @@ namespace ACFT
 	
 	export using SubscriberFunc = std::function<void(Ref<Event>)>;
 	export using SubscriberMap = std::unordered_map<View<void>, SubscriberFunc>;
+	// EventManager, the event registry and event instances belong to one single-threaded
+	// event domain in the supported default build (render thread). They have no
+	// cross-thread locks; enabling an event thread needs a separate threading design (EVT-03).
 	export class EventManager
 	{
 	public:
@@ -263,7 +266,7 @@ namespace ACFT
 
 		static constexpr ObjectPoolMode s_PoolMode = Config::CompileTime::GetFunctionalThreadCount() == 0 ? ObjectPoolMode::single_threaded : ObjectPoolMode::multi_threaded;
 
-		LockfreeQueue<Event, QueueNodeType::ref> m_EventQueue;
+		LockfreeQueue<Event> m_EventQueue;
 		std::unordered_map<int, SubscriberMap> m_Subscribers;
 		static inline entt::registry m_AllEvents;
 		static inline RefObjectPool<Event, s_PoolMode> m_EventPool{1000};
@@ -275,23 +278,23 @@ namespace ACFT
 		// Below are some pre-defined event types, can be used directly.
 		
 		const Ref<EventType> MOUSE_POS = EventRegistry::Register(
-			EventTypeBuilder().Info<MousePosInfo>()
+			EventTypeBuilder().Name("MOUSE_POS").Info<MousePosInfo>()
 		);
 
 		const Ref<EventType> MOUSE_BUTTON = EventRegistry::Register(
-			EventTypeBuilder().Info<MouseButtonInfo>()
+			EventTypeBuilder().Name("MOUSE_BUTTON").Info<MouseButtonInfo>()
 		);
 
 		const Ref<EventType> KEY = EventRegistry::Register(
-			EventTypeBuilder().Info<KeyInfo>()
+			EventTypeBuilder().Name("KEY").Info<KeyInfo>()
 		);
 
 		const Ref<EventType> WINDOW_RESIZE = EventRegistry::Register(
-			EventTypeBuilder().Info<WindowSizeInfo>()
+			EventTypeBuilder().Name("WINDOW_RESIZE").Info<WindowSizeInfo>()
 		);
 
 		const Ref<EventType> SCROLL = EventRegistry::Register(
-			EventTypeBuilder().Info<ScrollInfo>()
+			EventTypeBuilder().Name("SCROLL").Info<ScrollInfo>()
 		);
 	}
 }

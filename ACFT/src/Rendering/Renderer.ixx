@@ -87,7 +87,7 @@ namespace ACFT
 			Ref<Shader> shader;
 		} m_RenderContext;
 
-		LockfreeQueue<Event, QueueNodeType::ref, QueueRejectStrategy::dispose_head, 30> m_EventQueue;
+		LockfreeQueue<Event, QueueRejectStrategy::dispose_head, 30> m_EventQueue;
 
 	private:
 		static inline Ref<Renderer> s_Instance = nullptr;

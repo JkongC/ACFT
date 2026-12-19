@@ -1,9 +1,8 @@
 export module LockfreeQueue;
 
-import <type_traits>;
-import <optional>;
 import <atomic>;
-import Log;
+import <optional>;
+import <utility>;
 import Types;
 
 namespace ACFT
@@ -25,45 +24,21 @@ namespace ACFT
 		}
 	};
 
-	export template<typename T>
-	struct AtomicScopeNode
-	{
-		Scope<T> item;
-		std::atomic<AtomicScopeNode<T>*> next;
-
-		AtomicScopeNode()
-			: item(nullptr), next(nullptr)
-		{
-		}
-
-		AtomicScopeNode(Scope<T>&& _item)
-			: item(std::move(_item)), next(nullptr)
-		{
-		}
-	};
-	
-	export enum QueueNodeType
-	{
-		scope = 0, ref
-	};
-
 	export enum class QueueRejectStrategy
 	{
 		dispose_all, dispose_head
 	};
-	
-	export template<typename T, QueueNodeType NodeType = scope, QueueRejectStrategy Str = QueueRejectStrategy::dispose_all, size_t MaxSize = 0>
+
+	// Ref<T> FIFO whose Push/Pop must be serialized by the caller. Pop retires
+	// the old head immediately; this implementation has no hazard-pointer or
+	// epoch reclamation, so it is not safe for concurrent producers/consumers.
+	// The supported build uses it only from the render-thread event domain.
+	// A concurrent queue needs a separate reclamation design (MEM-07).
+	export template<typename T, QueueRejectStrategy Str = QueueRejectStrategy::dispose_all, size_t MaxSize = 0>
 	class LockfreeQueue
 	{
-		using InnerNodeType = std::conditional_t<
-			NodeType == ref,
-			AtomicRefNode<T>,
-			AtomicScopeNode<T>>;
-
-		using PtrType = std::conditional_t<
-			NodeType == ref,
-			Ref<T>,
-			Scope<T>>;
+		using InnerNodeType = AtomicRefNode<T>;
+		using PtrType = Ref<T>;
 
 	public:
 		LockfreeQueue()
@@ -92,36 +67,13 @@ namespace ACFT
 			return MaxSize;
 		}
 
-		template<typename T, typename... Args>
-		void Emplace(Args&&... args)
-		{
-			if (MaxSize != 0 && m_Size >= MaxSize)
-			{
-				if constexpr (Str == QueueRejectStrategy::dispose_all)
-					return;
-				else if (Str == QueueRejectStrategy::dispose_head)
-					Pop();
-			}
-			
-			if constexpr (std::is_same_v<InnerNodeType, AtomicRefNode<T>>)
-			{
-				Push(MakeRef<T>(std::forward<Args...>(args)...));
-			}
-			else
-			{
-				Push(std::move(MakeScope<T>(std::forward<Args...>(args)...)));
-			}
-
-			m_Size++;
-		}
-
 		void Push(const PtrType& item)
 		{
 			if (MaxSize != 0 && m_Size >= MaxSize)
 			{
 				if constexpr (Str == QueueRejectStrategy::dispose_all)
 					return;
-				else if (Str == QueueRejectStrategy::dispose_head)
+				else if constexpr (Str == QueueRejectStrategy::dispose_head)
 					Pop();
 			}
 
@@ -191,6 +143,6 @@ namespace ACFT
 	private:
 		std::atomic<InnerNodeType*> head;
 		std::atomic<InnerNodeType*> tail;
-		std::atomic<size_t> m_Size;
+		std::atomic<size_t> m_Size{ 0 };
 	};
 }
