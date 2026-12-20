@@ -110,9 +110,11 @@ namespace ACFT
 		
 		TextureInfo info{};
 		info.uv_coords.min_u = static_cast<float>(m_CurrentColumn) / static_cast<float>(m_MaxHorizontalTextures);
-		info.uv_coords.min_v = static_cast<float>(m_MaxVerticalTextures - m_CurrentRow - 1) / m_MaxVerticalTextures;
+		// Data is copied in row order and uploaded without a flip, so atlas row 0
+		// occupies the low-V band (the first image row goes to the texture bottom).
+		info.uv_coords.min_v = static_cast<float>(m_CurrentRow) / m_MaxVerticalTextures;
 		info.uv_coords.max_u = static_cast<float>(m_CurrentColumn + 1) / static_cast<float>(m_MaxHorizontalTextures);
-		info.uv_coords.max_v = static_cast<float>(m_MaxVerticalTextures - m_CurrentRow) / m_MaxVerticalTextures;
+		info.uv_coords.max_v = static_cast<float>(m_CurrentRow + 1) / m_MaxVerticalTextures;
 		info.width = img.GetWidth();
 		info.height = img.GetHeight();
 

@@ -70,10 +70,22 @@ namespace ACFT
 		this->m_Height = 0;
 		this->m_Channels = 0;
 	
+		int source_channels = 0;
 		stbi_set_flip_vertically_on_load(flip_vertically ? 1 : 0);
-		this->m_Data = stbi_load(path.string().c_str(), &this->m_Width, &this->m_Height, &this->m_Channels, 0);
+		// The renderer stores/uploads textures as RGBA. Ask stb to normalize
+		// grayscale/RGB sources to four channels on the normal load path.
+		this->m_Data = stbi_load(path.string().c_str(), &this->m_Width, &this->m_Height, &source_channels, 4);
 
 		if (this->m_Data == nullptr)
+		{
 			ACFT_LOG_WARN("Failed to load Image \"{}\"!", path.string());
+			return;
+		}
+
+		this->m_Channels = 4;
+		if (source_channels != 4)
+		{
+			ACFT_LOG_WARN("[Image] Image \"{}\" has {} source channel(s); converted to RGBA on load.", path.string(), source_channels);
+		}
 	}
 }
