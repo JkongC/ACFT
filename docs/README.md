@@ -5,8 +5,8 @@
 ## 当前状态
 
 - 记录日期：2026-12-20（Asia/Shanghai）
-- 代码基线：分支 `render_dev`，`47740bb`（2026-12-20 RUN-06 执行提交；前序 `9c75f15` REN-06 执行、`2c01438` REN-08 执行、`e6f7e3d` 工具契约收尾、`ef710fe` EVT-01 执行、`d30bce3` 工具边界收口、`65efd4f` SER-02 修复、`16f905f` 序列化安全提交、`7a670fc`、`9148bbc`、`ee2971b`、`62b916b`，原审阅基线 `6ce6db6`）
-- 最新记录：[RUN-06 验证补口执行快照](reviews/2026-12-20-run-06-verification-closure.md#summary)；此前有[RUN-06 固定步长执行快照](reviews/2026-12-20-run-06-frame-pacing.md#summary)、[REN-06 相机执行快照](reviews/2026-12-20-ren-06-camera.md#summary)、[REN-08 显示补验](reviews/2026-12-20-ren-08-visual.md#summary)、[REN-08 执行快照](reviews/2026-12-20-ren-08-textures.md#summary)、[工具契约收尾执行快照](reviews/2026-12-20-utility-contracts.md#summary)、[EVT-01 执行快照](reviews/2026-12-20-evt-01.md#summary)、[工具边界收口执行快照](reviews/2026-12-20-util-boundaries.md#summary)、[SER-02 修复执行快照](reviews/2026-12-20-ser-02.md#summary)、[验证收口执行快照](reviews/2026-12-20-verification.md#summary)、[序列化与缓冲区安全执行快照](reviews/2026-12-20-serialization.md#summary)、[事件信息与输入语义执行快照](reviews/2026-12-20-event-api.md#summary)、[渲染健壮性执行快照](reviews/2026-12-20-render-robustness.md#summary)、[鼠标复验补记](reviews/2026-12-19-mouse.md#summary)、[后续执行快照](reviews/2026-12-19-followup.md#summary)、[提交记录](reviews/2026-12-19-commit.md#summary)与[执行记录](reviews/2026-12-19-execution.md#summary)
+- 代码基线：分支 `render_dev`，`c5301e8`（2026-12-20 应用内坐标与指针语义执行；前序 `7f5a3c7` RUN-06 验证补口文档、`47740bb` RUN-06 执行、`9c75f15` REN-06 执行、`2c01438` REN-08 执行、`e6f7e3d` 工具契约收尾、`ef710fe` EVT-01 执行、`d30bce3` 工具边界收口、`65efd4f` SER-02 修复、`16f905f` 序列化安全提交、`7a670fc`、`9148bbc`、`ee2971b`、`62b916b`，原审阅基线 `6ce6db6`）
+- 最新记录：[应用内坐标与指针语义执行快照](reviews/2026-12-20-application-coordinates.md#summary)；此前有[RUN-06 验证补口执行快照](reviews/2026-12-20-run-06-verification-closure.md#summary)、[RUN-06 固定步长执行快照](reviews/2026-12-20-run-06-frame-pacing.md#summary)、[REN-06 相机执行快照](reviews/2026-12-20-ren-06-camera.md#summary)、[REN-08 显示补验](reviews/2026-12-20-ren-08-visual.md#summary)、[REN-08 执行快照](reviews/2026-12-20-ren-08-textures.md#summary)、[工具契约收尾执行快照](reviews/2026-12-20-utility-contracts.md#summary)、[EVT-01 执行快照](reviews/2026-12-20-evt-01.md#summary)、[工具边界收口执行快照](reviews/2026-12-20-util-boundaries.md#summary)、[SER-02 修复执行快照](reviews/2026-12-20-ser-02.md#summary)、[验证收口执行快照](reviews/2026-12-20-verification.md#summary)、[序列化与缓冲区安全执行快照](reviews/2026-12-20-serialization.md#summary)、[事件信息与输入语义执行快照](reviews/2026-12-20-event-api.md#summary)、[渲染健壮性执行快照](reviews/2026-12-20-render-robustness.md#summary)、[鼠标复验补记](reviews/2026-12-19-mouse.md#summary)、[后续执行快照](reviews/2026-12-19-followup.md#summary)、[提交记录](reviews/2026-12-19-commit.md#summary)与[执行记录](reviews/2026-12-19-execution.md#summary)
 - 构建：VS 18 / v145 下 Release 与 Debug 均 clean Rebuild 通过（0 error / 0 warning）；[build.bat](../build.bat) 默认使用 `--cc=msc-v145 vs2022`
 - 运行：默认 Release Sandbox 启动、六帧动画、真实系统鼠标左键点击移动、顶部 80px 手形光标、ESC 退出、保存与重启恢复均已实测
 - 验收边界：只验收 Windows + MSVC + 默认 `ACFT_RENDER_THREAD`；UI/Maths 源码保留但不参与构建；GLFW 跨线程仍是 `RUN-05` 已知架构债
@@ -18,10 +18,11 @@
 - 工具契约收尾：`MEM-05` 指针辅助、`GEN-01` Timer/ScopedTimer 与 MathHelper include、`GEN-02` 线程安全 UUID 已修；4,135 checks、实窗 smoke 与最终 clean Rebuild 通过（见[工具契约收尾执行快照](reviews/2026-12-20-utility-contracts.md#summary)）
 - REN-08：多行 Atlas V 带改为按写入顺序、`Image` 加载统一转 RGBA 并对非 RGBA 源记 warn；4,143 checks、ASan Release 与最终 clean Rebuild 通过（见[REN-08 执行快照](reviews/2026-12-20-ren-08-textures.md#summary)）
 - REN-08 显示补验：真实窗口中 2×2、3 通道 PPM 图集四色显示/象限正确，CUA 截图 + Pillow 像素核对，4 条转换 warn；复原后 clean Rebuild 与默认截图未变（见[REN-08 显示补验](reviews/2026-12-20-ren-08-visual.md#summary)）
-- REN-06：正交相机的世界空间旋转/缩放与 `WindowPosToWorldPos` 逆变换、`PerspectiveCamera` 补齐、相机视口尺寸改取实际 `SetWindowDrawArea` 尺寸已修；4,166 checks、+90° 实窗旋转/中心点击探针与最终 clean Rebuild 通过（见[REN-06 执行快照](reviews/2026-12-20-ren-06-camera.md#summary)）
+- REN-06：正交相机的世界空间旋转/缩放与 `AppPosToWorldPos`（REN-06 时名 `WindowPosToWorldPos`）逆变换、`PerspectiveCamera` 补齐、相机视口尺寸改取实际 `SetWindowDrawArea` 尺寸已修；4,166 checks、+90° 实窗旋转/中心点击探针与最终 clean Rebuild 通过（见[REN-06 执行快照](reviews/2026-12-20-ren-06-camera.md#summary)）
 - RUN-06：默认 Render-only 主循环改为 **60 Hz 固定步长**（16.666666 ms/步、100 ms 补帧上限、`steady_clock` 累加后 sleep 到下一步）；4,177 checks、实窗探针平均间隔 16.663 ms、最终 clean Rebuild 通过（见[RUN-06 执行快照](reviews/2026-12-20-run-06-frame-pacing.md#summary)）
 - RUN-06 验证补口：复用 4,177-check selftest，补跑 ASan Debug（4,177 checks / 1,092 ms）与 Release `--scale=10` / `--scale=200`（40,177 / 800,177 checks）均 0 failure、exit 0、stderr 空；复原后 Release / Debug clean Rebuild 0 diagnostics，默认 Sandbox 截图 / Escape / 16 字节存档 hash 正常（见[验证补口执行快照](reviews/2026-12-20-run-06-verification-closure.md#summary)）
-- 文档状态：已按[拆分方案](reviews/2026-12-19-doc-split.md)拆出常驻文档；[12-19 计划](plan.md)、[12-20 渲染计划](plans/2026-12-20-render-robustness.md)、[12-20 事件计划](plans/2026-12-20-event-api.md)、[12-20 序列化计划](plans/2026-12-20-serialization.md)、[12-20 验证计划](plans/2026-12-20-verification.md)、[12-20 SER-02 修复计划](plans/2026-12-20-ser-02.md)、[12-20 工具边界计划](plans/2026-12-20-util-boundaries.md)、[12-20 EVT-01 计划](plans/2026-12-20-evt-01.md)、[12-20 工具契约计划](plans/2026-12-20-utility-contracts.md)、[12-20 REN-08 计划](plans/2026-12-20-ren-08-textures.md)、[12-20 REN-06 计划](plans/2026-12-20-ren-06-camera.md)与[12-20 RUN-06 计划](plans/2026-12-20-run-06-frame-pacing.md)、[12-20 RUN-06 验证补口计划](plans/2026-12-20-run-06-verification-closure.md)均已完成
+- 应用内坐标与指针语义（REN-11 的 DPI 切片）：`ApplicationPosition` / `GetCursorPos` / `MousePosInfo` 统一为应用内坐标（左上原点、framebuffer 像素，不随显示缩放）；`AppPosToWorldPos` 仅作相机场景反算；`SetCursorCaptured` / `IsCursorCaptured` 使用 GLFW 隐藏抓取的虚拟位置。新增 6 checks（4,183 总数）、ASan Release、`--scale=10/200`、200% 实窗未捕获/捕获探针与最终 clean Rebuild 通过（见[应用内坐标执行快照](reviews/2026-12-20-application-coordinates.md#summary)）
+- 文档状态：已按[拆分方案](reviews/2026-12-19-doc-split.md)拆出常驻文档；[12-19 计划](plan.md)、[12-20 渲染计划](plans/2026-12-20-render-robustness.md)、[12-20 事件计划](plans/2026-12-20-event-api.md)、[12-20 序列化计划](plans/2026-12-20-serialization.md)、[12-20 验证计划](plans/2026-12-20-verification.md)、[12-20 SER-02 修复计划](plans/2026-12-20-ser-02.md)、[12-20 工具边界计划](plans/2026-12-20-util-boundaries.md)、[12-20 EVT-01 计划](plans/2026-12-20-evt-01.md)、[12-20 工具契约计划](plans/2026-12-20-utility-contracts.md)、[12-20 REN-08 计划](plans/2026-12-20-ren-08-textures.md)、[12-20 REN-06 计划](plans/2026-12-20-ren-06-camera.md)与[12-20 RUN-06 计划](plans/2026-12-20-run-06-frame-pacing.md)、[12-20 RUN-06 验证补口计划](plans/2026-12-20-run-06-verification-closure.md)、[12-20 应用内坐标与指针语义计划](plans/2026-12-20-application-coordinates.md)均已完成
 
 ## 一句话理解
 
@@ -56,6 +57,7 @@ Renderer → OpenGLRenderer → Window(OpenGLWindow) + Camera / ShaderLib / Atla
 - 2026-12-20 REN-06：见[REN-06 执行快照](reviews/2026-12-20-ren-06-camera.md#verification)，含 23 条新增相机 checks（4,166 checks 总数）、+90° 实窗旋转 bbox 与系统鼠标中心点击探针、最终 clean Rebuild。
 - 2026-12-20 RUN-06：见[RUN-06 执行快照](reviews/2026-12-20-run-06-frame-pacing.md#verification)，含 FixedStepAccumulator 11 条新增 checks（4,177 总数）、实窗 OnUpdate 平均间隔 16.663 ms 与 time_step 恒定的探针、最终 clean Rebuild。
 - 2026-12-20 RUN-06 验证补口：见[验证补口执行快照](reviews/2026-12-20-run-06-verification-closure.md#verification)，补跑 ASan Debug（4,177 checks）与 Release `--scale=10` / `--scale=200`（40,177 / 800,177 checks），并复原做 clean Rebuild 与默认 Sandbox 回归。
+- 2026-12-20 应用内坐标与指针语义：见[执行快照](reviews/2026-12-20-application-coordinates.md#verification)，含 6 条新增 checks（4,183 总数）、Release / Debug / ASan Release、Release `--scale=10` / `200`、200% 实窗未捕获/捕获探针与最终 clean Rebuild。
 - 复核命令、数据目录与配置边界见[架构事实](architecture.md#build)。
 - 未验证项见 [issues.md 的未验证清单](issues.md#unverified)。
 
@@ -77,6 +79,7 @@ Renderer → OpenGLRenderer → Window(OpenGLWindow) + Camera / ShaderLib / Atla
 | [plans/2026-12-20-ren-06-camera.md](plans/2026-12-20-ren-06-camera.md) | 常驻 · 计划 | 2026-12-20 的 REN-06 相机变换、透视相机与视口来源范围与完成结果 |
 | [plans/2026-12-20-run-06-frame-pacing.md](plans/2026-12-20-run-06-frame-pacing.md) | 常驻 · 计划 | 2026-12-20 的 RUN-06 主线程 60 Hz 固定步长范围与完成结果 |
 | [plans/2026-12-20-run-06-verification-closure.md](plans/2026-12-20-run-06-verification-closure.md) | 常驻 · 计划 | 2026-12-20 的 RUN-06 验证补口范围与完成结果 |
+| [plans/2026-12-20-application-coordinates.md](plans/2026-12-20-application-coordinates.md) | 常驻 · 计划 | 2026-12-20 的应用内坐标、指针语义与捕获范围与完成结果 |
 | [plan.md](plan.md) | 常驻 · 计划（已完成） | 2026-12-19 批次的文档拆分、build.bat、EVT/REN 与鼠标复验 |
 | [conventions.md](conventions.md) | 常驻 · 规则 | 文档类型、命名、引用与维护流程 |
 | [reviews/2026-12-19-followup.md](reviews/2026-12-19-followup.md) | 快照 · 本轮后续执行 | 文档拆分、build.bat、EVT-02/REN-02/REN-03 与验证 |
@@ -94,6 +97,7 @@ Renderer → OpenGLRenderer → Window(OpenGLWindow) + Camera / ShaderLib / Atla
 | [reviews/2026-12-20-ren-06-camera.md](reviews/2026-12-20-ren-06-camera.md) | 快照 · REN-06 执行 | 正交相机 VP/逆变换、PerspectiveCamera、视口尺寸、23 条新 checks 与实窗探针 |
 | [reviews/2026-12-20-run-06-frame-pacing.md](reviews/2026-12-20-run-06-frame-pacing.md) | 快照 · RUN-06 执行 | FixedStepAccumulator、60 Hz 固定步长主循环、11 条新 checks 与实窗计时探针 |
 | [reviews/2026-12-20-run-06-verification-closure.md](reviews/2026-12-20-run-06-verification-closure.md) | 快照 · RUN-06 验证补口 | ASan Debug、Release `--scale=10` / `200`、clean Rebuild 与默认 Sandbox 回归 |
+| [reviews/2026-12-20-application-coordinates.md](reviews/2026-12-20-application-coordinates.md) | 快照 · 应用内坐标与指针 | 应用内坐标查询、指针捕获、200% 实窗探针与 4,183 checks |
 
 ## 历史快照索引
 
@@ -119,6 +123,7 @@ Renderer → OpenGLRenderer → Window(OpenGLWindow) + Camera / ShaderLib / Atla
 | 2026-12-20 | [REN-06 执行快照](reviews/2026-12-20-ren-06-camera.md) | 正交相机世界空间旋转/缩放与逆变换、PerspectiveCamera、视口来源、4,166 checks |
 | 2026-12-20 | [RUN-06 执行快照](reviews/2026-12-20-run-06-frame-pacing.md) | 主线程 60 Hz 固定步长、FixedStepAccumulator、4,177 checks、OnUpdate 平均 16.663 ms |
 | 2026-12-20 | [RUN-06 验证补口执行快照](reviews/2026-12-20-run-06-verification-closure.md) | ASan Debug、Release scale=10/200、复原 clean Rebuild、默认 Sandbox 与 sleep 决定 |
+| 2026-12-20 | [应用内坐标与指针语义执行快照](reviews/2026-12-20-application-coordinates.md) | 应用内坐标、指针捕获、200% 实窗探针、4,183 checks 与 clean Rebuild |
 
 后续候选与待修项见 [issues.md](issues.md)；各批计划均已完成。
 历史快照只作证据，不改写结论；文档维护规则见[文档约定](conventions.md)。
