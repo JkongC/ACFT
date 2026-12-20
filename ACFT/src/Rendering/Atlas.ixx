@@ -4,7 +4,6 @@ module;
 
 export module Atlas;
 
-import <utility>;
 import <vector>;
 
 export import Image;
@@ -30,7 +29,6 @@ namespace ACFT
 		 * \return The information about the texture in the atlas, UV coords for example.
 		 */
 		ACFT_API TextureInfo AddTexture(Image& img);
-		ACFT_API TextureInfo AddTexture(Image&& img);
 
 		ACFT_API int GetTextureCount();
 

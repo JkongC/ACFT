@@ -50,7 +50,6 @@ namespace ACFT
 	}
 
 	OpenGLRenderer::OpenGLRenderer()
-		: m_CurrentPrimitive(cube)
 	{
 		InitContext();
 	}
@@ -328,11 +327,6 @@ namespace ACFT
 	void OpenGLRenderer::SetClearColor(float r, float g, float b, float a)
 	{
 		glClearColor(r, g, b, a);
-	}
-
-	void OpenGLRenderer::SetPrimitive(Primitive primitive)
-	{
-		this->m_CurrentPrimitive = primitive;
 	}
 
 	void OpenGLRenderer::SwapWindowFrameBuffers()

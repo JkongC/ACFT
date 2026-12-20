@@ -42,7 +42,6 @@ namespace ACFT
 		void EndScene() override;
 
 		void SetClearColor(float r, float g, float b, float a) override;
-		void SetPrimitive(Primitive primitive) override;
 
 		virtual void SwapWindowFrameBuffers() override;
 		virtual void Clear() override;
@@ -113,7 +112,6 @@ namespace ACFT
 
 		std::unordered_map<GLuint, GLFrameBuffer> m_FrameBufferCache;
 		
-		Primitive m_CurrentPrimitive;
 		// Pixel size of the viewport most recently set by SetWindowDrawArea (or
 		// the resize drain in EndScene). DrawTesselator hands the same size to the
 		// camera so its projection matches the viewport actually in use (REN-06).

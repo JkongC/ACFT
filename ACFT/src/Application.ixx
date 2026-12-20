@@ -1,7 +1,6 @@
 module;
 
 #include <functional>
-#include <atomic>
 #include <type_traits>
 #include <utility>
 
@@ -39,11 +38,8 @@ namespace ACFT
 				event_manager.Subscribe(app, type, event_callback);
 			}
 
-			s_AppCreated.store(true, std::memory_order_release);
 			return app;
 		}
-
-		ACFT_API static bool AppExisted() { return s_AppCreated.load(std::memory_order_acquire); }
 
 		ACFT_API virtual void Init() = 0;
 
@@ -51,12 +47,6 @@ namespace ACFT
 		ACFT_API virtual void OnUpdate(float time_step) = 0;
 		ACFT_API virtual void OnRender() = 0;
 
-		virtual ~Application()
-		{
-			s_AppCreated.store(false, std::memory_order_release);
-		}
-
-	private:
-		static inline std::atomic<bool> s_AppCreated = false;
+		virtual ~Application() = default;
 	};
 }

@@ -45,7 +45,6 @@ namespace ACFT
 		ACFT_API virtual void EndScene() = 0;
 
 		ACFT_API virtual void SetClearColor(float r, float g, float b, float a) = 0;
-		ACFT_API virtual void SetPrimitive(Primitive primitive) = 0;
 
 		ACFT_API virtual void EnableVSync() = 0;
 		ACFT_API virtual void DisableVSync() = 0;

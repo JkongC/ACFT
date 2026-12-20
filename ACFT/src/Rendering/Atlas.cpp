@@ -1,6 +1,5 @@
 module Atlas;
 
-import <utility>;
 import Log;
 import Image;
 
@@ -40,11 +39,6 @@ namespace ACFT
 		this->m_Channels = channels;
 	}
 
-	TextureInfo Atlas::AddTexture(Image&& img)
-	{
-		return AddTexture(img);
-	}
-	
 	TextureInfo Atlas::AddTexture(Image& img)
 	{
 		if (img.GetInternalData() == nullptr || img.GetWidth() <= 0 || img.GetHeight() <= 0 || img.GetChannels() <= 0)
