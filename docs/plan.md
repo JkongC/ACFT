@@ -3,7 +3,7 @@
 > 类型：常驻 · 计划（已完成） ｜ 最近核对：`render_dev` @ `ee2971b`，2026-12-19（Asia/Shanghai）
 > 来源：项目所有者于 2026-12-19 接受“文档拆分 → 收尾验证 → 下一批代码工作（EVT-02、REN-02、REN-03）”。当前事实见 [architecture.md](architecture.md)，问题状态见 [issues.md](issues.md)。
 > [返回文档入口](README.md) · [文档约定](conventions.md) · [文档拆分方案](reviews/2026-12-19-doc-split.md) · [执行记录](reviews/2026-12-19-execution.md)
-> 后续批次见 [2026-12-20 渲染健壮性计划](plans/2026-12-20-render-robustness.md)、[事件 API 计划](plans/2026-12-20-event-api.md)、[序列化计划](plans/2026-12-20-serialization.md)、[验证收口计划](plans/2026-12-20-verification.md)、[SER-02 修复计划](plans/2026-12-20-ser-02.md) 与 [工具边界收口计划](plans/2026-12-20-util-boundaries.md)。
+> 后续批次见 [2026-12-20 渲染健壮性计划](plans/2026-12-20-render-robustness.md)、[事件 API 计划](plans/2026-12-20-event-api.md)、[序列化计划](plans/2026-12-20-serialization.md)、[验证收口计划](plans/2026-12-20-verification.md)、[SER-02 修复计划](plans/2026-12-20-ser-02.md)、[工具边界收口计划](plans/2026-12-20-util-boundaries.md) 与 [EVT-01 计划](plans/2026-12-20-evt-01.md)。
 
 <a id="scope"></a>
 ## 范围与顺序

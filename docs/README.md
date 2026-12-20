@@ -5,16 +5,17 @@
 ## 当前状态
 
 - 记录日期：2026-12-20（Asia/Shanghai）
-- 代码基线：分支 `render_dev`，`d30bce3`（2026-12-20 工具边界收口提交；前序 `65efd4f` SER-02 修复、`16f905f` 序列化安全提交、`7a670fc`、`9148bbc`、`ee2971b`、`62b916b`，原审阅基线 `6ce6db6`）
-- 最新记录：[工具边界收口执行快照](reviews/2026-12-20-util-boundaries.md#summary)；此前有[SER-02 修复执行快照](reviews/2026-12-20-ser-02.md#summary)、[验证收口执行快照](reviews/2026-12-20-verification.md#summary)、[序列化与缓冲区安全执行快照](reviews/2026-12-20-serialization.md#summary)、[事件信息与输入语义执行快照](reviews/2026-12-20-event-api.md#summary)、[渲染健壮性执行快照](reviews/2026-12-20-render-robustness.md#summary)、[鼠标复验补记](reviews/2026-12-19-mouse.md#summary)、[后续执行快照](reviews/2026-12-19-followup.md#summary)、[提交记录](reviews/2026-12-19-commit.md#summary)与[执行记录](reviews/2026-12-19-execution.md#summary)
+- 代码基线：分支 `render_dev`，`ef710fe`（2026-12-20 EVT-01 执行提交；前序 `d30bce3` 工具边界收口、`65efd4f` SER-02 修复、`16f905f` 序列化安全提交、`7a670fc`、`9148bbc`、`ee2971b`、`62b916b`，原审阅基线 `6ce6db6`）
+- 最新记录：[EVT-01 执行快照](reviews/2026-12-20-evt-01.md#summary)；此前有[工具边界收口执行快照](reviews/2026-12-20-util-boundaries.md#summary)、[SER-02 修复执行快照](reviews/2026-12-20-ser-02.md#summary)、[验证收口执行快照](reviews/2026-12-20-verification.md#summary)、[序列化与缓冲区安全执行快照](reviews/2026-12-20-serialization.md#summary)、[事件信息与输入语义执行快照](reviews/2026-12-20-event-api.md#summary)、[渲染健壮性执行快照](reviews/2026-12-20-render-robustness.md#summary)、[鼠标复验补记](reviews/2026-12-19-mouse.md#summary)、[后续执行快照](reviews/2026-12-19-followup.md#summary)、[提交记录](reviews/2026-12-19-commit.md#summary)与[执行记录](reviews/2026-12-19-execution.md#summary)
 - 构建：VS 18 / v145 下 Release 与 Debug 均 clean Rebuild 通过（0 error / 0 warning）；[build.bat](../build.bat) 默认使用 `--cc=msc-v145 vs2022`
 - 运行：默认 Release Sandbox 启动、六帧动画、真实系统鼠标左键点击移动、顶部 80px 手形光标、ESC 退出、保存与重启恢复均已实测
 - 验收边界：只验收 Windows + MSVC + 默认 `ACFT_RENDER_THREAD`；UI/Maths 源码保留但不参与构建；GLFW 跨线程仍是 `RUN-05` 已知架构债
-- 已修问题：`EVT-02`、`REN-02`、`REN-03`（2026-12-19）；`REN-05`、`REN-07`、`RUN-07`（2026-12-20）；`EVT-04`、`EVT-05`（2026-12-20 事件批次）；`SER-01`（2026-12-20 序列化批次）；`SER-02`（2026-12-20 修复批次）；`MEM-06`（2026-12-20 工具边界批次）。其余状态以 [issues.md](issues.md) 为准
+- 已修问题：`EVT-02`、`REN-02`、`REN-03`（2026-12-19）；`REN-05`、`REN-07`、`RUN-07`（2026-12-20）；`EVT-04`、`EVT-05`（2026-12-20 事件批次）；`SER-01`（2026-12-20 序列化批次）；`SER-02`（2026-12-20 修复批次）；`MEM-06`（2026-12-20 工具边界批次）；`EVT-01`（2026-12-20 EVT-01 批次）。其余状态以 [issues.md](issues.md) 为准
 - 验证：2026-12-20 完成临时 MSVC ASan Release / Debug 自测（各 4,076 checks）与普通 Release `--scale=200` 高频回归（19.35 s / 800,076 checks）；受控越界探针确认 ASan 生效；未改生产代码
 - SER-02：`IsReadable` 的 EOF 状态副作用已修；新增 16 条断言后全套 4,092 checks 在 Release / Debug 通过，最终 clean Rebuild 0 error / 0 warning（见[SER-02 修复执行快照](reviews/2026-12-20-ser-02.md#summary)）
-- 工具边界：`MEM-06` 已修（ObjectPool 地址边界/回退块/重复释放）；`MEM-07`、`EVT-03` 只做无选型清理，边界仍 open；`EVT-01` 待选型未做。selftest 4,097 checks（见[工具边界收口执行快照](reviews/2026-12-20-util-boundaries.md#summary)）
-- 文档状态：已按[拆分方案](reviews/2026-12-19-doc-split.md)拆出常驻文档；[12-19 计划](plan.md)、[12-20 渲染计划](plans/2026-12-20-render-robustness.md)、[12-20 事件计划](plans/2026-12-20-event-api.md)、[12-20 序列化计划](plans/2026-12-20-serialization.md)、[12-20 验证计划](plans/2026-12-20-verification.md)、[12-20 SER-02 修复计划](plans/2026-12-20-ser-02.md)与[12-20 工具边界计划](plans/2026-12-20-util-boundaries.md)均已完成
+- 工具边界：`MEM-06` 已修（ObjectPool 地址边界/回退块/重复释放）；`MEM-07`、`EVT-03` 只做无选型清理，边界仍 open。selftest 4,097 checks（见[工具边界收口执行快照](reviews/2026-12-20-util-boundaries.md#summary)）
+- EVT-01：默认同步回调未改；补全可选手动事件队列、恢复 `ScrollCallback`、resize 每帧排空取最新。4,115 checks、实窗探针与最终 clean Rebuild 通过（见[EVT-01 执行快照](reviews/2026-12-20-evt-01.md#summary)）
+- 文档状态：已按[拆分方案](reviews/2026-12-19-doc-split.md)拆出常驻文档；[12-19 计划](plan.md)、[12-20 渲染计划](plans/2026-12-20-render-robustness.md)、[12-20 事件计划](plans/2026-12-20-event-api.md)、[12-20 序列化计划](plans/2026-12-20-serialization.md)、[12-20 验证计划](plans/2026-12-20-verification.md)、[12-20 SER-02 修复计划](plans/2026-12-20-ser-02.md)、[12-20 工具边界计划](plans/2026-12-20-util-boundaries.md)与[12-20 EVT-01 计划](plans/2026-12-20-evt-01.md)均已完成
 
 ## 一句话理解
 
@@ -42,6 +43,7 @@ Renderer → OpenGLRenderer → Window(OpenGLWindow) + Camera / ShaderLib / Atla
 - 2026-12-20 验证收口：见[验证收口执行快照](reviews/2026-12-20-verification.md#verification)，含临时 ASan Release / Debug、`--scale=200` 高频回归、受控越界探针与复原后 clean Rebuild。
 - 2026-12-20 SER-02 修复：见[SER-02 修复执行快照](reviews/2026-12-20-ser-02.md#summary)，含 IsReadable EOF 修复、16 条新增断言、旧代码 5 FAIL 对照与复原 clean Rebuild。
 - 2026-12-20 工具边界收口：见[工具边界收口执行快照](reviews/2026-12-20-util-boundaries.md#verification)，含 ObjectPool 边界回归、队列死分支清理、事件名断言与 ASan Release。
+- 2026-12-20 EVT-01：见[EVT-01 执行快照](reviews/2026-12-20-evt-01.md#verification)，含可选队列 18 条新增断言（4,115 checks）、scroll/resize 实窗探针与最终 clean Rebuild。
 - 复核命令、数据目录与配置边界见[架构事实](architecture.md#build)。
 - 未验证项见 [issues.md 的未验证清单](issues.md#unverified)。
 
@@ -57,6 +59,7 @@ Renderer → OpenGLRenderer → Window(OpenGLWindow) + Camera / ShaderLib / Atla
 | [plans/2026-12-20-verification.md](plans/2026-12-20-verification.md) | 常驻 · 计划 | 2026-12-20 的 ASan / 高频回归验证范围、验收与完成结果 |
 | [plans/2026-12-20-ser-02.md](plans/2026-12-20-ser-02.md) | 常驻 · 计划 | 2026-12-20 的 SER-02 修复范围、验收与完成结果 |
 | [plans/2026-12-20-util-boundaries.md](plans/2026-12-20-util-boundaries.md) | 常驻 · 计划 | 2026-12-20 的 MEM-06 / MEM-07 / EVT-03 无选型收口范围与完成结果 |
+| [plans/2026-12-20-evt-01.md](plans/2026-12-20-evt-01.md) | 常驻 · 计划 | 2026-12-20 的 EVT-01 同步默认 + 备用队列补全范围与完成结果 |
 | [plan.md](plan.md) | 常驻 · 计划（已完成） | 2026-12-19 批次的文档拆分、build.bat、EVT/REN 与鼠标复验 |
 | [conventions.md](conventions.md) | 常驻 · 规则 | 文档类型、命名、引用与维护流程 |
 | [reviews/2026-12-19-followup.md](reviews/2026-12-19-followup.md) | 快照 · 本轮后续执行 | 文档拆分、build.bat、EVT-02/REN-02/REN-03 与验证 |
@@ -67,6 +70,7 @@ Renderer → OpenGLRenderer → Window(OpenGLWindow) + Camera / ShaderLib / Atla
 | [reviews/2026-12-20-verification.md](reviews/2026-12-20-verification.md) | 快照 · 验证收口 | ASan 生效、高频压力、新发现 SER-02 与复原重建 |
 | [reviews/2026-12-20-ser-02.md](reviews/2026-12-20-ser-02.md) | 快照 · SER-02 修复 | IsReadable EOF 状态修复、回归对照与最终验证 |
 | [reviews/2026-12-20-util-boundaries.md](reviews/2026-12-20-util-boundaries.md) | 快照 · 工具边界收口 | ObjectPool 边界、队列死分支、事件名与 MEM-07/EVT-03 留存边界 |
+| [reviews/2026-12-20-evt-01.md](reviews/2026-12-20-evt-01.md) | 快照 · EVT-01 执行 | 同步默认、可选队列补全、Scroll 来源、resize 排空取最新与验证 |
 
 ## 历史快照索引
 
@@ -85,6 +89,7 @@ Renderer → OpenGLRenderer → Window(OpenGLWindow) + Camera / ShaderLib / Atla
 | 2026-12-20 | [验证收口执行快照](reviews/2026-12-20-verification.md) | 临时 MSVC ASan 检查、`--scale=200` 高频回归、SER-02 新发现与 clean Rebuild |
 | 2026-12-20 | [SER-02 修复执行快照](reviews/2026-12-20-ser-02.md) | IsReadable EOF 状态副作用修复、4,092 checks 回归与 clean Rebuild |
 | 2026-12-20 | [工具边界收口执行快照](reviews/2026-12-20-util-boundaries.md) | MEM-06 ObjectPool 边界修复、MEM-07/EVT-03 清理、4,097 checks 与 ASan Release |
+| 2026-12-20 | [EVT-01 执行快照](reviews/2026-12-20-evt-01.md) | 默认同步回调、可选队列、ScrollCallback、resize 排空取最新、4,115 checks |
 
 后续候选与待修项见 [issues.md](issues.md)；各批计划均已完成。
 历史快照只作证据，不改写结论；文档维护规则见[文档约定](conventions.md)。
