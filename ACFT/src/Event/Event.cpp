@@ -65,6 +65,12 @@ namespace ACFT
 
 	bool EventRegistry::AssertTypeExists(const Ref<EventType>& type)
 	{
+		if (!type)
+		{
+			ACFT_LOG_WARN("Event type is null!");
+			return false;
+		}
+
 		if (!s_Registry.valid(type->m_Identifier))
 		{
 			ACFT_LOG_WARN("Event type \"{}\" doesn't exist or is not registered!", type->GetName());
@@ -87,6 +93,12 @@ namespace ACFT
 
 	void EventManager::QueueEvent(Ref<Event> event)
 	{
+		if (!event)
+		{
+			ACFT_LOG_WARN("[Event] Trying to queue a null event. Doing nothing instead.");
+			return;
+		}
+
 		m_EventQueue.Push(event);
 	}
 
@@ -95,16 +107,37 @@ namespace ACFT
 		return m_EventQueue.Pop().value_or(nullptr);
 	}
 
-	void EventManager::PollEventAndDistribute()
+	bool EventManager::PollEventAndDistribute()
 	{
 		if (auto event = m_EventQueue.Pop().value_or(nullptr))
 		{
 			DistributeEvent(event);
+			return true;
 		}
+		return false;
+	}
+
+	std::size_t EventManager::PollAllEventsAndDistribute()
+	{
+		std::size_t dispatched = 0;
+		while (PollEventAndDistribute())
+			++dispatched;
+		return dispatched;
+	}
+
+	std::size_t EventManager::GetQueuedEventCount() const
+	{
+		return m_EventQueue.GetSize();
 	}
 
 	void EventManager::DistributeEvent(Ref<Event> event)
 	{
+		if (!event)
+		{
+			ACFT_LOG_WARN("[Event] Trying to distribute a null event. Doing nothing instead.");
+			return;
+		}
+
 		event->Const();
 		
 		if (!EventRegistry::AssertTypeExists(event->GetType()))

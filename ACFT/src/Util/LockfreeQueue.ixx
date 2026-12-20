@@ -57,12 +57,12 @@ namespace ACFT
 			}
 		}
 
-		size_t GetSize()
+		size_t GetSize() const
 		{
-			return m_Size;
+			return m_Size.load();
 		}
 
-		size_t GetMaxSize()
+		size_t GetMaxSize() const
 		{
 			return MaxSize;
 		}

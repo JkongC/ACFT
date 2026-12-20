@@ -133,6 +133,7 @@ namespace ACFT
 		glfwSetCursorPosCallback(m_RawWindow, customized_border ? MousePosCallbackBorderless : MousePosCallback);
 		glfwSetMouseButtonCallback(m_RawWindow, customized_border ? MouseButtonCallbackBorderless : MouseButtonCallback);
 		glfwSetKeyCallback(m_RawWindow, KeyCallback);
+		glfwSetScrollCallback(m_RawWindow, ScrollCallback);
 		glfwSetFramebufferSizeCallback(m_RawWindow, WindowResizeCallback);
 
 		glfwSetWindowUserPointer(m_RawWindow, m_Info);
@@ -241,6 +242,13 @@ namespace ACFT
 		const InputAction input_action = ToInputAction(action);
 		EventManager::Global().DistributeEvent(Events::KEY,
 			KeyInfo{ key, input_action == InputAction::press, scancode, mods, input_action }
+		);
+	}
+
+	void OpenGLWindow::ScrollCallback(GLFWwindow* window, double xoffset, double yoffset)
+	{
+		EventManager::Global().DistributeEvent(Events::SCROLL,
+			ScrollInfo{ xoffset, yoffset }
 		);
 	}
 

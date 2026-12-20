@@ -283,14 +283,27 @@ namespace ACFT
 
 	void OpenGLRenderer::EndScene()
 	{
-		if (auto event_opt = m_EventQueue.Pop())
+		WindowSizeInfo latest_resize{};
+		bool has_resize = false;
+
+		// Drain every resize received since the last frame and apply only the
+		// newest valid viewport. The bounded queue (dispose_head) may already have
+		// dropped older entries; the newest is the one that matters for this frame.
+		while (auto event_opt = m_EventQueue.Pop())
 		{
-			Ref<Event> event = event_opt.value();
+			Ref<Event> event = *event_opt;
+			if (!event)
+				continue;
+
 			if (auto* info = event->GetInfo<WindowSizeInfo>())
 			{
-				GLCall(glViewport(0, 0, info->width, info->height));
+				latest_resize = *info;
+				has_resize = true;
 			}
 		}
+
+		if (has_resize)
+			GLCall(glViewport(0, 0, latest_resize.width, latest_resize.height));
 
 		SwapWindowFrameBuffers();
 	}

@@ -13,6 +13,7 @@ import <string>;
 import <array>;
 import <mutex>;
 import <type_traits>;
+import <cstddef>;
 
 import Config.Thread;
 import LockfreeQueue;
@@ -205,16 +206,24 @@ namespace ACFT
 	// EventManager, the event registry and event instances belong to one single-threaded
 	// event domain in the supported default build (render thread). They have no
 	// cross-thread locks; enabling an event thread needs a separate threading design (EVT-03).
+	// The optional queue below is also confined to that event-domain thread; it is
+	// not a cross-thread handoff mechanism.
 	export class EventManager
 	{
 	public:
 		static ACFT_API EventManager& Global();
 		
+		// Optional manual queue. The engine's real input path stays synchronous; a
+		// caller that opts in must poll/dispatch the queue itself. Queue operations
+		// must be serialized on one thread (MEM-07: no concurrent reclamation).
 		void QueueEvent(Ref<Event> event);
 
 		template<typename... Infos>
 		void QueueEvent(const Ref<EventType>& type, Infos&&... infos)
 		{
+			if (!EventRegistry::AssertTypeExists(type))
+				return;
+
 			Ref<Event> event = MakeRef<Event>(type);
 			(event->AttachInfo<Infos>(std::forward<Infos>(infos)), ...);
 			QueueEvent(event);
@@ -222,7 +231,17 @@ namespace ACFT
 
 		Ref<Event> PollEvent();
 
-		void PollEventAndDistribute();
+		// Remove and dispatch at most one queued event. Returns true if one was
+		// dispatched (and false when the queue is empty).
+		ACFT_API bool PollEventAndDistribute();
+
+		// Remove and dispatch queued events until the queue is empty; returns the
+		// number dispatched. Events queued by callbacks are consumed as well, so
+		// callbacks must not unconditionally re-queue themselves.
+		ACFT_API std::size_t PollAllEventsAndDistribute();
+
+		// Number of events currently held by the optional queue.
+		ACFT_API std::size_t GetQueuedEventCount() const;
 
 		ACFT_API void DistributeEvent(Ref<Event> event);
 
