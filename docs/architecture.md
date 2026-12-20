@@ -1,7 +1,7 @@
 # ACFT 架构与运行事实
 
 > 类型：常驻 · 事实 ｜ 最近核对：`render_dev` @ `2c01438`，2026-12-20（Asia/Shanghai）
-> 范围：Windows + MSVC v145 + C++23 命名模块，默认 `ACFT_RENDER_THREAD`（Render-only）路径。问题状态见 [issues.md](issues.md)，证据见[审阅快照](reviews/2026-12-19.md)、[2026-12-19 后续执行](reviews/2026-12-19-followup.md)、[鼠标复验补记](reviews/2026-12-19-mouse.md)、[2026-12-20 渲染健壮性执行](reviews/2026-12-20-render-robustness.md)、[事件信息与输入语义执行](reviews/2026-12-20-event-api.md)、[序列化与缓冲区安全执行](reviews/2026-12-20-serialization.md)与[验证收口执行](reviews/2026-12-20-verification.md)、[SER-02 修复执行](reviews/2026-12-20-ser-02.md)、[工具边界收口执行](reviews/2026-12-20-util-boundaries.md)、[EVT-01 执行](reviews/2026-12-20-evt-01.md)、[工具契约收尾执行](reviews/2026-12-20-utility-contracts.md)、[REN-08 执行](reviews/2026-12-20-ren-08-textures.md)。
+> 范围：Windows + MSVC v145 + C++23 命名模块，默认 `ACFT_RENDER_THREAD`（Render-only）路径。问题状态见 [issues.md](issues.md)，证据见[审阅快照](reviews/2026-12-19.md)、[2026-12-19 后续执行](reviews/2026-12-19-followup.md)、[鼠标复验补记](reviews/2026-12-19-mouse.md)、[2026-12-20 渲染健壮性执行](reviews/2026-12-20-render-robustness.md)、[事件信息与输入语义执行](reviews/2026-12-20-event-api.md)、[序列化与缓冲区安全执行](reviews/2026-12-20-serialization.md)与[验证收口执行](reviews/2026-12-20-verification.md)、[SER-02 修复执行](reviews/2026-12-20-ser-02.md)、[工具边界收口执行](reviews/2026-12-20-util-boundaries.md)、[EVT-01 执行](reviews/2026-12-20-evt-01.md)、[工具契约收尾执行](reviews/2026-12-20-utility-contracts.md)、[REN-08 执行](reviews/2026-12-20-ren-08-textures.md)、[REN-08 显示补验](reviews/2026-12-20-ren-08-visual.md)。
 > [返回文档入口](README.md) · [文档约定](conventions.md) · [问题与状态](issues.md) · [最近计划](plans/2026-12-20-ren-08-textures.md)
 
 <a id="position"></a>
@@ -103,3 +103,4 @@
 - 2026-12-20 EVT-01：同步默认不变，补全可选事件队列、恢复 `ScrollCallback`、resize 队列每帧排空取最新（4,115 checks、实窗 scroll/resize 探针、ASan Release、最终 clean Rebuild）见[EVT-01 执行快照](reviews/2026-12-20-evt-01.md#summary)。
 - 2026-12-20 工具契约收尾：MEM-05 指针辅助、GEN-01 Timer/ScopedTimer 与 MathHelper include、GEN-02 线程安全 UUID（4,135 checks、20 条新增、ASan Release、最终 clean Rebuild）见[工具契约收尾执行快照](reviews/2026-12-20-utility-contracts.md#summary)。
 - 2026-12-20 REN-08：`Atlas` 多行 UV 改为按行写入顺序、`Image` 统一请求 4 通道 RGBA 并对非 RGBA 源记 warn（4,143 checks、2×2 Atlas 回归、ASan Release、最终 clean Rebuild）见[REN-08 执行快照](reviews/2026-12-20-ren-08-textures.md#summary)。
+- 2026-12-20 REN-08 显示补验：真实窗口画 2×2、3 通道 PPM 图集，CUA 截图四色 bbox/中心像素与象限一致，4 条转换 warn；复原后 Release/Debug clean Rebuild 与默认截图未变，见[REN-08 显示补验](reviews/2026-12-20-ren-08-visual.md#summary)。

@@ -6,7 +6,7 @@
 
 - 记录日期：2026-12-20（Asia/Shanghai）
 - 代码基线：分支 `render_dev`，`2c01438`（2026-12-20 REN-08 执行提交；前序 `e6f7e3d` 工具契约收尾、`ef710fe` EVT-01 执行、`d30bce3` 工具边界收口、`65efd4f` SER-02 修复、`16f905f` 序列化安全提交、`7a670fc`、`9148bbc`、`ee2971b`、`62b916b`，原审阅基线 `6ce6db6`）
-- 最新记录：[REN-08 执行快照](reviews/2026-12-20-ren-08-textures.md#summary)；此前有[工具契约收尾执行快照](reviews/2026-12-20-utility-contracts.md#summary)、[EVT-01 执行快照](reviews/2026-12-20-evt-01.md#summary)、[工具边界收口执行快照](reviews/2026-12-20-util-boundaries.md#summary)、[SER-02 修复执行快照](reviews/2026-12-20-ser-02.md#summary)、[验证收口执行快照](reviews/2026-12-20-verification.md#summary)、[序列化与缓冲区安全执行快照](reviews/2026-12-20-serialization.md#summary)、[事件信息与输入语义执行快照](reviews/2026-12-20-event-api.md#summary)、[渲染健壮性执行快照](reviews/2026-12-20-render-robustness.md#summary)、[鼠标复验补记](reviews/2026-12-19-mouse.md#summary)、[后续执行快照](reviews/2026-12-19-followup.md#summary)、[提交记录](reviews/2026-12-19-commit.md#summary)与[执行记录](reviews/2026-12-19-execution.md#summary)
+- 最新记录：[REN-08 显示补验](reviews/2026-12-20-ren-08-visual.md#summary)；此前有[REN-08 执行快照](reviews/2026-12-20-ren-08-textures.md#summary)、[工具契约收尾执行快照](reviews/2026-12-20-utility-contracts.md#summary)、[EVT-01 执行快照](reviews/2026-12-20-evt-01.md#summary)、[工具边界收口执行快照](reviews/2026-12-20-util-boundaries.md#summary)、[SER-02 修复执行快照](reviews/2026-12-20-ser-02.md#summary)、[验证收口执行快照](reviews/2026-12-20-verification.md#summary)、[序列化与缓冲区安全执行快照](reviews/2026-12-20-serialization.md#summary)、[事件信息与输入语义执行快照](reviews/2026-12-20-event-api.md#summary)、[渲染健壮性执行快照](reviews/2026-12-20-render-robustness.md#summary)、[鼠标复验补记](reviews/2026-12-19-mouse.md#summary)、[后续执行快照](reviews/2026-12-19-followup.md#summary)、[提交记录](reviews/2026-12-19-commit.md#summary)与[执行记录](reviews/2026-12-19-execution.md#summary)
 - 构建：VS 18 / v145 下 Release 与 Debug 均 clean Rebuild 通过（0 error / 0 warning）；[build.bat](../build.bat) 默认使用 `--cc=msc-v145 vs2022`
 - 运行：默认 Release Sandbox 启动、六帧动画、真实系统鼠标左键点击移动、顶部 80px 手形光标、ESC 退出、保存与重启恢复均已实测
 - 验收边界：只验收 Windows + MSVC + 默认 `ACFT_RENDER_THREAD`；UI/Maths 源码保留但不参与构建；GLFW 跨线程仍是 `RUN-05` 已知架构债
@@ -17,6 +17,7 @@
 - EVT-01：默认同步回调未改；补全可选手动事件队列、恢复 `ScrollCallback`、resize 每帧排空取最新。4,115 checks、实窗探针与最终 clean Rebuild 通过（见[EVT-01 执行快照](reviews/2026-12-20-evt-01.md#summary)）
 - 工具契约收尾：`MEM-05` 指针辅助、`GEN-01` Timer/ScopedTimer 与 MathHelper include、`GEN-02` 线程安全 UUID 已修；4,135 checks、实窗 smoke 与最终 clean Rebuild 通过（见[工具契约收尾执行快照](reviews/2026-12-20-utility-contracts.md#summary)）
 - REN-08：多行 Atlas V 带改为按写入顺序、`Image` 加载统一转 RGBA 并对非 RGBA 源记 warn；4,143 checks、ASan Release 与最终 clean Rebuild 通过（见[REN-08 执行快照](reviews/2026-12-20-ren-08-textures.md#summary)）
+- REN-08 显示补验：真实窗口中 2×2、3 通道 PPM 图集四色显示/象限正确，CUA 截图 + Pillow 像素核对，4 条转换 warn；复原后 clean Rebuild 与默认截图未变（见[REN-08 显示补验](reviews/2026-12-20-ren-08-visual.md#summary)）
 - 文档状态：已按[拆分方案](reviews/2026-12-19-doc-split.md)拆出常驻文档；[12-19 计划](plan.md)、[12-20 渲染计划](plans/2026-12-20-render-robustness.md)、[12-20 事件计划](plans/2026-12-20-event-api.md)、[12-20 序列化计划](plans/2026-12-20-serialization.md)、[12-20 验证计划](plans/2026-12-20-verification.md)、[12-20 SER-02 修复计划](plans/2026-12-20-ser-02.md)、[12-20 工具边界计划](plans/2026-12-20-util-boundaries.md)、[12-20 EVT-01 计划](plans/2026-12-20-evt-01.md)、[12-20 工具契约计划](plans/2026-12-20-utility-contracts.md)与[12-20 REN-08 计划](plans/2026-12-20-ren-08-textures.md)均已完成
 
 ## 一句话理解
@@ -48,6 +49,7 @@ Renderer → OpenGLRenderer → Window(OpenGLWindow) + Camera / ShaderLib / Atla
 - 2026-12-20 EVT-01：见[EVT-01 执行快照](reviews/2026-12-20-evt-01.md#verification)，含可选队列 18 条新增断言（4,115 checks）、scroll/resize 实窗探针与最终 clean Rebuild。
 - 2026-12-20 工具契约收尾：见[工具契约收尾执行快照](reviews/2026-12-20-utility-contracts.md#verification)，含 20 条新增 checks、Timer/UUID/指针辅助回归、ASan Release 与最终 clean Rebuild。
 - 2026-12-20 REN-08：见[REN-08 执行快照](reviews/2026-12-20-ren-08-textures.md#verification)，含多行 Atlas UV、PGM/PPM 转 RGBA、2 条 warn、4,143 checks 与最终 clean Rebuild。
+- 2026-12-20 REN-08 显示补验：见[REN-08 显示补验](reviews/2026-12-20-ren-08-visual.md#summary)，含真实窗口 2×2 RGB PPM 图集截图、四色 bbox/中心像素与复原后回归。
 - 复核命令、数据目录与配置边界见[架构事实](architecture.md#build)。
 - 未验证项见 [issues.md 的未验证清单](issues.md#unverified)。
 
@@ -79,6 +81,7 @@ Renderer → OpenGLRenderer → Window(OpenGLWindow) + Camera / ShaderLib / Atla
 | [reviews/2026-12-20-evt-01.md](reviews/2026-12-20-evt-01.md) | 快照 · EVT-01 执行 | 同步默认、可选队列补全、Scroll 来源、resize 排空取最新与验证 |
 | [reviews/2026-12-20-utility-contracts.md](reviews/2026-12-20-utility-contracts.md) | 快照 · 工具契约收尾 | MEM-05 指针辅助、GEN-01 Timer、GEN-02 UUID 与 4,135 checks |
 | [reviews/2026-12-20-ren-08-textures.md](reviews/2026-12-20-ren-08-textures.md) | 快照 · REN-08 执行 | Atlas 多行 UV、Image RGBA 归一化与警告、4,143 checks |
+| [reviews/2026-12-20-ren-08-visual.md](reviews/2026-12-20-ren-08-visual.md) | 快照 · REN-08 显示补验 | 真实窗口 2×2 三通道图集显示、截图四色像素核对与复原后回归 |
 
 ## 历史快照索引
 
@@ -100,6 +103,7 @@ Renderer → OpenGLRenderer → Window(OpenGLWindow) + Camera / ShaderLib / Atla
 | 2026-12-20 | [EVT-01 执行快照](reviews/2026-12-20-evt-01.md) | 默认同步回调、可选队列、ScrollCallback、resize 排空取最新、4,115 checks |
 | 2026-12-20 | [工具契约收尾执行快照](reviews/2026-12-20-utility-contracts.md) | MEM-05 指针辅助、GEN-01 Timer/ScopedTimer、GEN-02 UUID、4,135 checks |
 | 2026-12-20 | [REN-08 执行快照](reviews/2026-12-20-ren-08-textures.md) | Atlas 多行 UV、Image RGBA 归一化与警告、4,143 checks |
+| 2026-12-20 | [REN-08 显示补验](reviews/2026-12-20-ren-08-visual.md) | 真实窗口 2×2 三通道 PPM 显示、CUA 截图与 Pillow 色块核对 |
 
 后续候选与待修项见 [issues.md](issues.md)；各批计划均已完成。
 历史快照只作证据，不改写结论；文档维护规则见[文档约定](conventions.md)。
