@@ -175,11 +175,17 @@ namespace ACFT
 		}
 	}
 
-	std::pair<double, double> GetCursorPos(const Ref<Window>& window)
+	ApplicationPosition GetCursorPos(const Ref<Window>& window)
 	{
-		std::pair<double, double> ret;
-		glfwGetCursorPos(static_cast<GLFWwindow*>(window->GetRawWindow()), &ret.first, &ret.second);
-		return ret;
+		auto* raw_window = static_cast<GLFWwindow*>(window->GetRawWindow());
+		double xpos = 0.0, ypos = 0.0;
+		int window_width = 0, window_height = 0;
+		int framebuffer_width = 0, framebuffer_height = 0;
+		glfwGetCursorPos(raw_window, &xpos, &ypos);
+		glfwGetWindowSize(raw_window, &window_width, &window_height);
+		glfwGetFramebufferSize(raw_window, &framebuffer_width, &framebuffer_height);
+		return WindowPosToApplicationPos(xpos, ypos,
+			window_width, window_height, framebuffer_width, framebuffer_height);
 	}
 
 }

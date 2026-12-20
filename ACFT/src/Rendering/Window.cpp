@@ -16,6 +16,20 @@ import :OpenGLWindow;
 
 namespace ACFT
 {
+	ApplicationPosition WindowPosToApplicationPos(
+		double x, double y,
+		int windowWidth, int windowHeight,
+		int framebufferWidth, int framebufferHeight)
+	{
+		if (windowWidth <= 0 || windowHeight <= 0 ||
+			framebufferWidth <= 0 || framebufferHeight <= 0)
+			return { x, y };
+		return {
+			x * static_cast<double>(framebufferWidth) / static_cast<double>(windowWidth),
+			y * static_cast<double>(framebufferHeight) / static_cast<double>(windowHeight)
+		};
+	}
+
 	Ref<Window> Window::InitWindow(int width, int height, bool customized_border, UserAreaRect user_area)
 	{
 		Ref<Window> window;

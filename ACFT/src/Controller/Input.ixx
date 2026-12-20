@@ -158,5 +158,9 @@ namespace ACFT
 
 	export bool IsKeyDown(const Ref<Window>& window, const Key& key);
 
-	export std::pair<double, double> GetCursorPos(const Ref<Window>& window);
+	// Cursor position in ACFT application coordinates (top-left origin, y down, framebuffer pixels),
+	// independent of the display content scale. The cursor position is GLFW's unbounded virtual
+	// cursor position while Window::SetCursorCaptured(true) is active; subtract successive results
+	// for a relative delta.
+	export ApplicationPosition GetCursorPos(const Ref<Window>& window);
 }

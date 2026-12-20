@@ -134,13 +134,13 @@ namespace ACFT
 		return vp;
 	}
 
-	std::pair<float, float> OrthographicCamera::WindowPosToWorldPos(Ref<Window>& window, float xpos, float ypos)
+	std::pair<float, float> OrthographicCamera::AppPosToWorldPos(Ref<Window>& window, float xpos, float ypos)
 	{
 		const OrthoViewportRect viewport = GetOrthoViewportRect(*window);
 		const float center_x = m_XPos + viewport.width * 0.5f;
 		const float center_y = m_YPos + viewport.height * 0.5f;
 
-		// GLFW cursor positions are top-left based pixels; the view is y-up.
+		// Application positions are top-left based pixels; the view is y-up.
 		const float dx = xpos - (viewport.left + viewport.width * 0.5f);
 		const float dy = (static_cast<float>(window->GetHeight()) - ypos) - (viewport.bottom + viewport.height * 0.5f);
 

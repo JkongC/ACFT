@@ -87,7 +87,7 @@ public:
 				{
 					//This is to ensure accurate position of the sprite.
 					auto [xpos, ypos] = GetCursorPos(r_Window);
-					auto [cam_x, cam_y] = m_Camera->WindowPosToWorldPos(r_Window,
+					auto [cam_x, cam_y] = m_Camera->AppPosToWorldPos(r_Window,
 						static_cast<float>(xpos), static_cast<float>(ypos));
 					m_SpritePos = { static_cast<float>(cam_x), static_cast<float>(cam_y) };
 					ACFT_LOG_INFO("Sprite moved to pos [x = {0}, y = {1}]!", cam_x, cam_y);
@@ -96,6 +96,8 @@ public:
 		}
 		else if (type == ACFT::Events::MOUSE_POS)
 		{
+			// MousePosInfo carries application coordinates. This threshold is in
+			// application pixels and must not follow the system display scale.
 			static const int DRAG_AREA = 80;
 			
 			if (auto* pos = event->GetInfo<MousePosInfo>())

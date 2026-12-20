@@ -57,7 +57,9 @@ namespace ACFT
 		// angle=0, Pos is the lower-left corner of the visible world rectangle.
 		// The angle is in radians (a positive angle rotates the scene CCW); scale
 		// zooms about the centre and must not be zero.
-		std::pair<float, float> WindowPosToWorldPos(Ref<Window>& window, float xpos, float ypos);
+		// Input must be ACFT application coordinates; the result is this camera's
+		// own scene-world position for its Sandbox, not a framework-wide world space.
+		std::pair<float, float> AppPosToWorldPos(Ref<Window>& window, float xpos, float ypos);
 
 		virtual glm::mat4 GetVPMatrix(float viewport_width, float viewport_height) const override;
 

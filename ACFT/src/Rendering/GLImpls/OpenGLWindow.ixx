@@ -35,6 +35,8 @@ namespace ACFT
 		virtual void DetachContext() override;
 
 		virtual void SetCursor(CursorType cursor) override;
+		virtual void SetCursorCaptured(bool captured) override;
+		virtual bool IsCursorCaptured() const override;
 		virtual void SetDragAbility(bool allow_drag) override;
 
 		virtual void Minimize() override;

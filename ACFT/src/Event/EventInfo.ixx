@@ -11,6 +11,8 @@ namespace ACFT
 
 	export struct MousePosInfo
 	{
+		// ACFT application coordinates (top-left origin, y down, framebuffer pixels).
+		// When the cursor is captured this is the unbounded virtual cursor position.
 		double x;
 		double y;
 

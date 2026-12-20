@@ -97,6 +97,14 @@ namespace ACFT
 		// Adjust the window's location, then show it.
 		glfwSetWindowPos(m_RawWindow, pos_x, pos_y);
 		glfwShowWindow(m_RawWindow);
+		int framebuffer_width = 0;
+		int framebuffer_height = 0;
+		glfwGetFramebufferSize(m_RawWindow, &framebuffer_width, &framebuffer_height);
+		if (framebuffer_width > 0 && framebuffer_height > 0)
+		{
+			m_Width.store(framebuffer_width, std::memory_order_release);
+			m_Height.store(framebuffer_height, std::memory_order_release);
+		}
 
 #if defined (ACFT_PLATFORM_WINDOWS)
 		HWND handle = glfwGetWin32Window(m_RawWindow);
@@ -220,12 +228,22 @@ namespace ACFT
 			default: return InputAction::release;
 			}
 		}
+		ApplicationPosition ToApplicationPosition(GLFWwindow* window, double x, double y)
+		{
+			int window_width = 0, window_height = 0;
+			int framebuffer_width = 0, framebuffer_height = 0;
+			glfwGetWindowSize(window, &window_width, &window_height);
+			glfwGetFramebufferSize(window, &framebuffer_width, &framebuffer_height);
+			return WindowPosToApplicationPos(x, y,
+				window_width, window_height, framebuffer_width, framebuffer_height);
+		}
 	}
 
 	void OpenGLWindow::MousePosCallback(GLFWwindow* window, double xpos, double ypos)
 	{
+		const ApplicationPosition position = ToApplicationPosition(window, xpos, ypos);
 		EventManager::Global().DistributeEvent(Events::MOUSE_POS,
-			MousePosInfo{ xpos, ypos }
+			MousePosInfo{ position.x, position.y }
 		);
 	}
 	
@@ -273,8 +291,9 @@ namespace ACFT
 			SetWindowPos(info.RawHandle, nullptr, new_window_x, new_window_y, 0, 0, SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOSIZE | SWP_NOCOPYBITS);
 		}
 #endif
+		const ApplicationPosition position = ToApplicationPosition(window, xpos, ypos);
 		EventManager::Global().DistributeEvent(Events::MOUSE_POS,
-			MousePosInfo{ xpos, ypos }
+			MousePosInfo{ position.x, position.y }
 		);
 	}
 
@@ -364,6 +383,16 @@ namespace ACFT
 	void OpenGLWindow::SetDragAbility(bool allow_drag)
 	{
 		m_Info->CanDrag = allow_drag;
+	}
+
+	void OpenGLWindow::SetCursorCaptured(bool captured)
+	{
+		glfwSetInputMode(m_RawWindow, GLFW_CURSOR, captured ? GLFW_CURSOR_DISABLED : GLFW_CURSOR_NORMAL);
+	}
+
+	bool OpenGLWindow::IsCursorCaptured() const
+	{
+		return glfwGetInputMode(m_RawWindow, GLFW_CURSOR) == GLFW_CURSOR_DISABLED;
 	}
 
 	void OpenGLWindow::MarkShouldClose()
