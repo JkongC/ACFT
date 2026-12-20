@@ -15,7 +15,7 @@ cd bin\Release-windows-x86_64\Sandbox
 .\Sandbox.exe
 ```
 
-环境要求、完整构建步骤和目录说明见[运行方式与代码结构](docs/architecture.md#build)。
+环境要求、完整构建步骤和目录说明见[构建、产物与运行](docs/architecture.md#build)。
 
 ## 操作
 
@@ -25,12 +25,12 @@ cd bin\Release-windows-x86_64\Sandbox
 
 ## 目前的范围
 
-目前只在 Windows + Visual Studio 的默认配置下测试过。界面、渲染管线、帧缓冲、粒子和物理等模块仍是草稿，尚未接入程序。更多限制见[问题清单](docs/issues.md#active)。
+目前只在 Windows + Visual Studio 的默认配置下测试过。界面、渲染管线、帧缓冲、粒子和物理等模块仍是草稿，尚未接入程序。更多限制见[问题与状态](docs/issues.md#active)。
 
 ## 文档
 
 - [项目记录](docs/README.md)：当前状态、修复记录和测试记录。
-- [运行方式与代码结构](docs/architecture.md)：环境、启动流程、模块说明和限制。
-- [问题清单](docs/issues.md)：已知问题、暂不支持的内容和已修复项。
+- [架构与运行事实](docs/architecture.md)：环境、启动流程、模块说明和限制。
+- [问题与状态](docs/issues.md)：已知问题、暂不支持的内容和已修复项。
 
 这是一个学习项目，接口和目录结构可能继续调整。仓库目前没有声明开源许可证。
