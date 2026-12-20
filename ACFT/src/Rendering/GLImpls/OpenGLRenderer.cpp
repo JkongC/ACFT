@@ -97,8 +97,18 @@ namespace ACFT
 		auto& [id, shader] = *shader_it;
 		shader.Bind();
 
-		auto [vp_width, vp_height] = m_Window->GetUserAreaSize();
-		shader.SetUniformMat4f("mvp", m_RenderContext.camera->GetVPMatrix(vp_width, vp_height));
+		// Use the same pixel size as the viewport set by SetWindowDrawArea (or the
+		// resize drain in EndScene). Before either runs, the GL default viewport is
+		// the window's client area.
+		int vp_width = m_ViewportWidth;
+		int vp_height = m_ViewportHeight;
+		if (!m_HasViewport)
+		{
+			vp_width = m_Window->GetWidth();
+			vp_height = m_Window->GetHeight();
+		}
+		shader.SetUniformMat4f("mvp", m_RenderContext.camera->GetVPMatrix(
+			static_cast<float>(vp_width), static_cast<float>(vp_height)));
 
 		// Draw immediately in call order. A deferred per-primitive flush used to
 		// merge sprites and lose texture/state order; texture and shader state now
@@ -303,7 +313,14 @@ namespace ACFT
 		}
 
 		if (has_resize)
+		{
 			GLCall(glViewport(0, 0, latest_resize.width, latest_resize.height));
+			// The drain sets the whole-window viewport; keep the size handed to the
+			// camera in sync until SetWindowDrawArea is called again.
+			m_ViewportWidth = latest_resize.width;
+			m_ViewportHeight = latest_resize.height;
+			m_HasViewport = true;
+		}
 
 		SwapWindowFrameBuffers();
 	}
@@ -351,34 +368,36 @@ namespace ACFT
 
 	void OpenGLRenderer::SetWindowDrawArea(WindowDrawArea area)
 	{
+		int x = 0, y = 0;
+		int width = m_Window->GetWidth();
+		int height = m_Window->GetHeight();
+
 		if (area == WindowDrawArea::user)
 		{
-			UserAreaRect area = m_Window->GetUserArea();
-			int window_width = m_Window->GetWidth();
-			int window_height = m_Window->GetHeight();
+			const UserAreaRect& user_area = m_Window->GetUserArea();
 
-			int x, y, width, height;
-			if (area.use_percentage)
+			if (user_area.use_percentage)
 			{
-				x = static_cast<int>(window_width * area.left);
-				y = static_cast<int>(window_height * area.bottom);
-				width = static_cast<int>(window_width - window_width * area.right - x);
-				height = static_cast<int>(window_height - window_height * area.top - y);
+				x = static_cast<int>(width * user_area.left);
+				y = static_cast<int>(height * user_area.bottom);
+				const int user_width = static_cast<int>(width - width * user_area.right - x);
+				const int user_height = static_cast<int>(height - height * user_area.top - y);
+				width = user_width;
+				height = user_height;
 			}
 			else
 			{
-				x = static_cast<int>(area.left);
-				y = static_cast<int>(area.bottom);
-				width = static_cast<int>(window_width - x - area.right);
-				height = static_cast<int>(window_height - y - area.top);
+				x = static_cast<int>(user_area.left);
+				y = static_cast<int>(user_area.bottom);
+				width = static_cast<int>(width - x - user_area.right);
+				height = static_cast<int>(height - y - user_area.top);
 			}
+		}
 
-			glViewport(x, y, width, height);
-		}
-		else
-		{
-			glViewport(0, 0, m_Window->GetWidth(), m_Window->GetHeight());
-		}
+		GLCall(glViewport(x, y, width, height));
+		m_ViewportWidth = width;
+		m_ViewportHeight = height;
+		m_HasViewport = true;
 	}
 
 	RenderObjectIdentifier OpenGLRenderer::MakeTexture(Ref<Atlas> atlas)

@@ -114,5 +114,11 @@ namespace ACFT
 		std::unordered_map<GLuint, GLFrameBuffer> m_FrameBufferCache;
 		
 		Primitive m_CurrentPrimitive;
+		// Pixel size of the viewport most recently set by SetWindowDrawArea (or
+		// the resize drain in EndScene). DrawTesselator hands the same size to the
+		// camera so its projection matches the viewport actually in use (REN-06).
+		int m_ViewportWidth = 0;
+		int m_ViewportHeight = 0;
+		bool m_HasViewport = false;
 	};
 }
