@@ -41,20 +41,6 @@ ACFT 是个人自研的 C++23 游戏引擎原型；当前可演示的业务是 S
 边界：默认 Render-only 路径；Event-only、Event+Render、无线程分支未验收
 ```
 
-## 目录
-
-- [一分钟版本](#overview)
-- [定位与支持边界](#position)
-- [构建、产物与运行](#build)
-- [默认线程、启动与关闭](#threads)
-- [模块地图](#modules)
-- [事件与输入](#events)
-- [渲染链路](#render)
-- [内存与所有权](#memory)
-- [序列化与存档](#serialization)
-- [Sandbox 端到端](#sandbox)
-- [验证入口](#verification)
-
 <a id="position"></a>
 ## 定位与支持边界
 

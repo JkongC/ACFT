@@ -110,3 +110,36 @@ project "Sandbox"
     "{COPYDIR} resources/imgs/ %{cfg.targetdir}/resources/imgs/",
     "{COPYDIR} resources/shaders/ %{cfg.targetdir}/resources/shaders/"
   }
+
+-- Minimal example for docs/creating-a-sandbox.md.
+project "MinimalSandbox"
+  kind "ConsoleApp"
+  language "C++"
+  location "MinimalSandbox"
+  targetdir "bin"
+
+  filter { "configurations:Dist" }
+    kind "WindowedApp"
+  filter {}
+
+  files {
+    "%{prj.name}/src/**.ixx",
+    "%{prj.name}/src/**.cpp",
+    "%{prj.name}/src/**.h"
+  }
+
+  includedirs {
+    "ACFT/src",
+    "ACFT/vendor",
+    "ACFT/vendor/glm",
+    "ACFT/vendor/entt/src",
+  }
+
+  targetdir ("bin/" .. outputdir .. "/%{prj.name}")
+  objdir ("bin-int/" .. outputdir .. "/%{prj.name}")
+
+  links { "ACFT" }
+  postbuildcommands {
+    "{COPYFILE} ../lib/*.dll %{cfg.targetdir}/",
+    "if not exist \"%{cfg.targetdir}\\resources\\shaders\" mkdir \"%{cfg.targetdir}\\resources\\shaders\""
+  }

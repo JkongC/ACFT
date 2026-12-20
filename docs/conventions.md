@@ -16,6 +16,8 @@
 
 **顶层人读文档**是 `README.md`、`architecture.md`、`issues.md`、`conventions.md`。它们要在不读快照的情况下也能读懂：先结论、后解释，短句，少用代码标识符，详细证据放在链接后面。
 
+按任务查阅的常驻指南（如 `creating-a-sandbox.md`）也面向人读，同样要短句、先给结论；它只写可照做的步骤和示例，不属于核心入口，不设固定行数预算。
+
 | 文档 | 目标 | 写法 |
 |---|---|---|
 | `README.md` | 60～90 行、1～2 屏 | 只留当前摘要、阅读路线、文档地图与全部记录索引；不放逐批细节和完整问题表。 |
@@ -40,6 +42,7 @@
 | `docs/reviews/YYYY-MM-DD-<topic>.md` | 快照 · 同日专题 | 同日执行记录、方案提案等补充；与审阅快照同等冻结 | 写完即固定，不改写旧结论 |
 | `docs/architecture.md` | 常驻（按需） | 长期有效的架构事实 | 代码改变后更新 |
 | `docs/issues.md` | 常驻（按需） | 正在跟踪的问题、稳定 ID 和状态 | 修复/状态变化时更新 |
+| `docs/creating-a-sandbox.md` | 常驻 · 指南 | 如何基于 ACFT 新增自己的 Sandbox；以最小示例 `MinimalSandbox` 为例 | 流程或示例变化时更新 |
 | `docs/plan.md` 或 `docs/plans/YYYY-MM-DD-topic.md` | 常驻（按需） | 已接受、正在执行的整理方案 | 执行中更新 |
 
 - 初始只建 `README.md`、`conventions.md` 和一个 `reviews/` 审阅快照；其余文档出现真实需求时再建，不预建空文件或占位符。
@@ -131,3 +134,4 @@
 | 2026-12-19 | 按拆分方案实际执行：启用 `architecture.md`、`issues.md` 与 `plan.md`，README 收窄为入口；旧快照未改写。 |
 | 2026-12-20 | 第二份计划按约定放入 `docs/plans/2026-12-20-render-robustness.md`；`docs/plan.md` 保留为已完成的第一份计划。 |
 | 2026-12-20 | 顶层文档改为「人读层」：README 重排为入口，architecture/issues 去流水账；加入顶层可读性预算，底层快照与计划不设限。 |
+| 2026-12-21 | 新增 `creating-a-sandbox.md` 指南和 `MinimalSandbox` 示例；顶层文档指向它。 |

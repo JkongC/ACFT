@@ -1,33 +1,35 @@
 # ACFT
 
-ACFT 是个人自研的 C++23 游戏引擎原型。当前可用的是 Windows + MSVC 下的 2D 精灵 Sandbox：能构建、运行六帧动画、用鼠标点击移动、按 ESC 渐隐退出，并保存和恢复位置。
+ACFT 是个人自研的 C++23 游戏引擎原型。当前可用的功能为 Windows + MSVC 下的 2D 精灵 Sandbox：支持构建、六帧动画、鼠标点击移动、ESC 渐隐退出，以及位置保存与恢复。
 
 > 类型：常驻 · 入口 ｜ 最近核对：`render_dev` @ `8852c22`，2026-12-20（Asia/Shanghai）
 
-## 先看什么
+## 阅读指引
 
-- 想了解**架构和怎么运行**：读 [architecture.md](architecture.md)；时间紧就先看开头的「一分钟版本」。
-- 想了解**现在还有什么没解决**：读 [issues.md](issues.md) 的「仍需关注」。
-- 想**新增或修改文档**：先读 [conventions.md](conventions.md)。
-- 想看**最近一轮做了什么**：[RED-01/02 残留清理执行快照](reviews/2026-12-20-red-cleanup.md#summary)。
+- **架构与运行方式**：读 [architecture.md](architecture.md) 开头的「一分钟版本」。
+- **当前问题与边界**：读 [issues.md](issues.md) 的「仍需关注」。
+- **文档规范**：读 [conventions.md](conventions.md)。
+- **自定义 Sandbox**：读 [creating-a-sandbox.md](creating-a-sandbox.md)。
+- **最近一轮记录**：[RED-01/02 残留清理执行快照](reviews/2026-12-20-red-cleanup.md#summary)。
 
-## 现在是什么状态
+## 当前状态
 
-- **可运行**：默认 Release Sandbox 已实测。启动、六帧动画、真实系统鼠标左键点击移动、顶部 80px 手形光标、ESC 渐隐退出、存档写入与重启恢复都通过。
-- **可构建**：Visual Studio 2026 / v145 下 Release、Debug、Dist 均 clean Rebuild 通过（0 error / 0 warning）。
-- **最近一轮**：RED-01/02 清理删除旧入口副本、空实现文件和无引用 API。4,201 项既有自测、三配置 clean Rebuild 与默认实窗回归均通过；详见[执行快照](reviews/2026-12-20-red-cleanup.md#summary)。
+- **运行**：默认 Release Sandbox 已通过实测：启动、六帧动画、真实系统鼠标左键点击移动、顶部 80px 手形光标、ESC 渐隐退出、存档写入与重启恢复。
+- **构建**：Visual Studio 2026 / v145 下 Release、Debug、Dist 均通过 clean Rebuild（0 error / 0 warning）。
+- **最近完成**：RED-01/02 清理删除旧入口副本、空实现文件和无引用 API。4,201 项既有自测、三配置 clean Rebuild 与默认窗口回归均通过；详见[执行快照](reviews/2026-12-20-red-cleanup.md#summary)。
 - **仍需关注**：其它线程组合、GLFW 跨线程架构债、跨线程事件、队列并发回收、VectorRef、深度/剔除/MSAA 等 6 项。逐项见 [issues.md](issues.md#active)。
-- **支持边界**：只验收 Windows + MSVC v145 + 默认 Render-only 配置。UI、Maths 已冻结；RenderPipeline、FBO、Particle、Physics 未接线，不算现有功能。
+- **支持边界**：验收范围仅限 Windows + MSVC v145 + 默认 Render-only 配置。UI、Maths 已冻结；RenderPipeline、FBO、Particle、Physics 未接线，不属于现有功能。
 
 ## 文档地图
 
-常驻文档说明“现在是什么”；其余是过程记录，按时间查。
+常驻文档记录当前事实或操作步骤；其余为按时间排列的过程记录。
 
-| 文档 | 看它了解 |
+| 文档 | 主要内容 |
 |---|---|
 | [architecture.md](architecture.md) | 当前架构、构建运行、线程、事件、渲染、内存、序列化 |
 | [issues.md](issues.md) | 仍需关注的问题、未验证边界、冻结范围、已关闭问题索引 |
 | [conventions.md](conventions.md) | 文档类型、命名、引用与维护规则 |
+| [creating-a-sandbox.md](creating-a-sandbox.md) | 从最小示例出发，新增自定义 Sandbox |
 | [plan.md](plan.md) | 2026-12-19 的整理计划（已完成，归档） |
 
 <a id="records"></a>
@@ -65,4 +67,4 @@ ACFT 是个人自研的 C++23 游戏引擎原型。当前可用的是 Windows + 
 | [后续执行快照](reviews/2026-12-19-followup.md) | 文档拆分、build.bat、EVT-02、REN-02/03 |
 | [鼠标复验补记](reviews/2026-12-19-mouse.md) | 真实系统鼠标点击与顶部光标复验 |
 
-历史快照只作证据，不改写结论；当前状态以本页、[architecture.md](architecture.md) 和 [issues.md](issues.md) 为准。
+历史快照仅作证据，不改写结论；当前状态以本页、[architecture.md](architecture.md) 与 [issues.md](issues.md) 为准。
