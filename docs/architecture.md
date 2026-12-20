@@ -1,8 +1,8 @@
 # ACFT 架构与运行事实
 
-> 类型：常驻 · 事实 ｜ 最近核对：`render_dev` @ `9c75f15`，2026-12-20（Asia/Shanghai）
-> 范围：Windows + MSVC v145 + C++23 命名模块，默认 `ACFT_RENDER_THREAD`（Render-only）路径。问题状态见 [issues.md](issues.md)，证据见[审阅快照](reviews/2026-12-19.md)、[2026-12-19 后续执行](reviews/2026-12-19-followup.md)、[鼠标复验补记](reviews/2026-12-19-mouse.md)、[2026-12-20 渲染健壮性执行](reviews/2026-12-20-render-robustness.md)、[事件信息与输入语义执行](reviews/2026-12-20-event-api.md)、[序列化与缓冲区安全执行](reviews/2026-12-20-serialization.md)与[验证收口执行](reviews/2026-12-20-verification.md)、[SER-02 修复执行](reviews/2026-12-20-ser-02.md)、[工具边界收口执行](reviews/2026-12-20-util-boundaries.md)、[EVT-01 执行](reviews/2026-12-20-evt-01.md)、[工具契约收尾执行](reviews/2026-12-20-utility-contracts.md)、[REN-08 执行](reviews/2026-12-20-ren-08-textures.md)、[REN-08 显示补验](reviews/2026-12-20-ren-08-visual.md)、[REN-06 执行](reviews/2026-12-20-ren-06-camera.md)。
-> [返回文档入口](README.md) · [文档约定](conventions.md) · [问题与状态](issues.md) · [最近计划](plans/2026-12-20-ren-06-camera.md)
+> 类型：常驻 · 事实 ｜ 最近核对：`render_dev` @ `47740bb`，2026-12-20（Asia/Shanghai）
+> 范围：Windows + MSVC v145 + C++23 命名模块，默认 `ACFT_RENDER_THREAD`（Render-only）路径。问题状态见 [issues.md](issues.md)，证据见[审阅快照](reviews/2026-12-19.md)、[2026-12-19 后续执行](reviews/2026-12-19-followup.md)、[鼠标复验补记](reviews/2026-12-19-mouse.md)、[2026-12-20 渲染健壮性执行](reviews/2026-12-20-render-robustness.md)、[事件信息与输入语义执行](reviews/2026-12-20-event-api.md)、[序列化与缓冲区安全执行](reviews/2026-12-20-serialization.md)与[验证收口执行](reviews/2026-12-20-verification.md)、[SER-02 修复执行](reviews/2026-12-20-ser-02.md)、[工具边界收口执行](reviews/2026-12-20-util-boundaries.md)、[EVT-01 执行](reviews/2026-12-20-evt-01.md)、[工具契约收尾执行](reviews/2026-12-20-utility-contracts.md)、[REN-08 执行](reviews/2026-12-20-ren-08-textures.md)、[REN-08 显示补验](reviews/2026-12-20-ren-08-visual.md)、[REN-06 执行](reviews/2026-12-20-ren-06-camera.md)、[RUN-06 执行](reviews/2026-12-20-run-06-frame-pacing.md)。
+> [返回文档入口](README.md) · [文档约定](conventions.md) · [问题与状态](issues.md) · [最近计划](plans/2026-12-20-run-06-frame-pacing.md)
 
 <a id="position"></a>
 ## 定位与支持边界
@@ -23,7 +23,7 @@
 <a id="threads"></a>
 ## 默认线程、启动与关闭
 
-- 主线程：初始化 Logger/Config 后启动 RENDER 线程，等待 `appReady`，循环 `OnUpdate(timer.GetElapsedAndFlush())`（`time_step` 为毫秒 float），每轮 `sleep_for(1ms)`（RUN-06 的临时降 CPU，不是固定步长）。窗口的 `ShouldClose` 由主线程读取，`running` 为原子 release/acquire。
+- 主线程：初始化 Logger/Config 后启动 RENDER 线程，等待 `appReady`。默认 Render-only 路径用 `FixedStepAccumulator` 按 **60 Hz 固定步长** 调 `OnUpdate`：步长 16,666,666 ns（`1'000'000'000 / 60` 的整数截断）、`time_step` 恒为 16.666666 ms，`steady_clock` 的 elapsed 进累加器，一次最多补 100 ms（6 步），再 `sleep_for(GetTimeUntilNextStep())` 到下一步；每步后检查 `ShouldClose`。**未做**主线程与渲染线程的硬帧同步/握手，渲染仍由 VSync 节流。窗口的 `ShouldClose` 由主线程读取，`running` 为原子 release/acquire；Event-thread 与无线程分支保持旧实现（冻结）。
 - 渲染线程：`InitWindow`（GLFW 窗口、GL 上下文、GLEW、回调；`glfwPollEvents` 在循环中）→ `InitRendererContext`（`Renderer::Init`、`ShaderLib::Init`）→ `InitApp`。`OnRender` 与事件回调都在渲染线程；窗口创建前请求 **OpenGL 4.5 兼容 profile**；`ACFT_ENABLE_LOG` 下本机启动日志报告 `OpenGL Version: 4.6.0 NVIDIA 581.94`。
 - 关闭：ESC 由渲染线程事件回调把 `MyApp::m_Running=atomic(false)`；主线程在 `OnUpdate` 推进约 400ms 渐隐协程并 `MarkShouldClose`；主循环退出、置 `running=false`、`JoinThread(RENDER)`，渲染线程 `ReleaseApp` → `ReleaseRenderer` 后主线程再释放 Window，确保 `MyLayer::SavePos` 执行。
 - `RUN-05` 是已接受的 S1 架构债：GLFW 窗口/事件/GL 上下文仍在渲染线程，按决策不迁回主线程，只保证本机默认路径的实测结果。
@@ -105,3 +105,4 @@
 - 2026-12-20 REN-08：`Atlas` 多行 UV 改为按行写入顺序、`Image` 统一请求 4 通道 RGBA 并对非 RGBA 源记 warn（4,143 checks、2×2 Atlas 回归、ASan Release、最终 clean Rebuild）见[REN-08 执行快照](reviews/2026-12-20-ren-08-textures.md#summary)。
 - 2026-12-20 REN-08 显示补验：真实窗口画 2×2、3 通道 PPM 图集，CUA 截图四色 bbox/中心像素与象限一致，4 条转换 warn；复原后 Release/Debug clean Rebuild 与默认截图未变，见[REN-08 显示补验](reviews/2026-12-20-ren-08-visual.md#summary)。
 - 2026-12-20 REN-06：正交相机世界空间旋转/缩放与 `WindowPosToWorldPos` 逆、`PerspectiveCamera`、视口尺寸来源（4,166 checks、23 条新增、+90° 实窗旋转 bbox 与系统鼠标中心点击、ASan Release、最终 clean Rebuild）见[REN-06 执行快照](reviews/2026-12-20-ren-06-camera.md#summary)。
+- 2026-12-20 RUN-06：`FixedStepAccumulator` 与默认主线程 60 Hz 固定步长（11 条新增 checks、4,177 总数；实窗 234 次 update 平均 16.663 ms、`time_step` 恒为 16.666666 ms；ASan Release、最终 clean Rebuild）见[RUN-06 执行快照](reviews/2026-12-20-run-06-frame-pacing.md#summary)。
