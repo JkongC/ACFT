@@ -1,8 +1,8 @@
 # ACFT 架构与运行事实
 
 > 类型：常驻 · 事实 ｜ 最近核对：`render_dev` @ `47740bb`，2026-12-20（Asia/Shanghai）
-> 范围：Windows + MSVC v145 + C++23 命名模块，默认 `ACFT_RENDER_THREAD`（Render-only）路径。问题状态见 [issues.md](issues.md)，证据见[审阅快照](reviews/2026-12-19.md)、[2026-12-19 后续执行](reviews/2026-12-19-followup.md)、[鼠标复验补记](reviews/2026-12-19-mouse.md)、[2026-12-20 渲染健壮性执行](reviews/2026-12-20-render-robustness.md)、[事件信息与输入语义执行](reviews/2026-12-20-event-api.md)、[序列化与缓冲区安全执行](reviews/2026-12-20-serialization.md)与[验证收口执行](reviews/2026-12-20-verification.md)、[SER-02 修复执行](reviews/2026-12-20-ser-02.md)、[工具边界收口执行](reviews/2026-12-20-util-boundaries.md)、[EVT-01 执行](reviews/2026-12-20-evt-01.md)、[工具契约收尾执行](reviews/2026-12-20-utility-contracts.md)、[REN-08 执行](reviews/2026-12-20-ren-08-textures.md)、[REN-08 显示补验](reviews/2026-12-20-ren-08-visual.md)、[REN-06 执行](reviews/2026-12-20-ren-06-camera.md)、[RUN-06 执行](reviews/2026-12-20-run-06-frame-pacing.md)。
-> [返回文档入口](README.md) · [文档约定](conventions.md) · [问题与状态](issues.md) · [最近计划](plans/2026-12-20-run-06-frame-pacing.md)
+> 范围：Windows + MSVC v145 + C++23 命名模块，默认 `ACFT_RENDER_THREAD`（Render-only）路径。问题状态见 [issues.md](issues.md)，证据见[审阅快照](reviews/2026-12-19.md)、[2026-12-19 后续执行](reviews/2026-12-19-followup.md)、[鼠标复验补记](reviews/2026-12-19-mouse.md)、[2026-12-20 渲染健壮性执行](reviews/2026-12-20-render-robustness.md)、[事件信息与输入语义执行](reviews/2026-12-20-event-api.md)、[序列化与缓冲区安全执行](reviews/2026-12-20-serialization.md)与[验证收口执行](reviews/2026-12-20-verification.md)、[SER-02 修复执行](reviews/2026-12-20-ser-02.md)、[工具边界收口执行](reviews/2026-12-20-util-boundaries.md)、[EVT-01 执行](reviews/2026-12-20-evt-01.md)、[工具契约收尾执行](reviews/2026-12-20-utility-contracts.md)、[REN-08 执行](reviews/2026-12-20-ren-08-textures.md)、[REN-08 显示补验](reviews/2026-12-20-ren-08-visual.md)、[REN-06 执行](reviews/2026-12-20-ren-06-camera.md)、[RUN-06 执行](reviews/2026-12-20-run-06-frame-pacing.md)、[RUN-06 验证补口](reviews/2026-12-20-run-06-verification-closure.md)。
+> [返回文档入口](README.md) · [文档约定](conventions.md) · [问题与状态](issues.md) · [最近计划](plans/2026-12-20-run-06-verification-closure.md)
 
 <a id="position"></a>
 ## 定位与支持边界
@@ -106,3 +106,4 @@
 - 2026-12-20 REN-08 显示补验：真实窗口画 2×2、3 通道 PPM 图集，CUA 截图四色 bbox/中心像素与象限一致，4 条转换 warn；复原后 Release/Debug clean Rebuild 与默认截图未变，见[REN-08 显示补验](reviews/2026-12-20-ren-08-visual.md#summary)。
 - 2026-12-20 REN-06：正交相机世界空间旋转/缩放与 `WindowPosToWorldPos` 逆、`PerspectiveCamera`、视口尺寸来源（4,166 checks、23 条新增、+90° 实窗旋转 bbox 与系统鼠标中心点击、ASan Release、最终 clean Rebuild）见[REN-06 执行快照](reviews/2026-12-20-ren-06-camera.md#summary)。
 - 2026-12-20 RUN-06：`FixedStepAccumulator` 与默认主线程 60 Hz 固定步长（11 条新增 checks、4,177 总数；实窗 234 次 update 平均 16.663 ms、`time_step` 恒为 16.666666 ms；ASan Release、最终 clean Rebuild）见[RUN-06 执行快照](reviews/2026-12-20-run-06-frame-pacing.md#summary)。
+- 2026-12-20 RUN-06 验证补口：不改生产代码，补跑 ASan Debug（4,177 checks）与 Release `--scale=10` / `--scale=200`（40,177 / 800,177 checks），均 0 failure；复原后 clean Rebuild 与默认 Sandbox 回归通过，并保留 `sleep_for` 等待策略，见[验证补口执行快照](reviews/2026-12-20-run-06-verification-closure.md#summary)。
