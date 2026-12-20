@@ -1,8 +1,8 @@
 # ACFT 架构与运行事实
 
-> 类型：常驻 · 事实 ｜ 最近核对：`render_dev` @ `ef710fe`，2026-12-20（Asia/Shanghai）
-> 范围：Windows + MSVC v145 + C++23 命名模块，默认 `ACFT_RENDER_THREAD`（Render-only）路径。问题状态见 [issues.md](issues.md)，证据见[审阅快照](reviews/2026-12-19.md)、[2026-12-19 后续执行](reviews/2026-12-19-followup.md)、[鼠标复验补记](reviews/2026-12-19-mouse.md)、[2026-12-20 渲染健壮性执行](reviews/2026-12-20-render-robustness.md)、[事件信息与输入语义执行](reviews/2026-12-20-event-api.md)、[序列化与缓冲区安全执行](reviews/2026-12-20-serialization.md)与[验证收口执行](reviews/2026-12-20-verification.md)、[SER-02 修复执行](reviews/2026-12-20-ser-02.md)、[工具边界收口执行](reviews/2026-12-20-util-boundaries.md)、[EVT-01 执行](reviews/2026-12-20-evt-01.md)。
-> [返回文档入口](README.md) · [文档约定](conventions.md) · [问题与状态](issues.md) · [最近计划](plans/2026-12-20-evt-01.md)
+> 类型：常驻 · 事实 ｜ 最近核对：`render_dev` @ `e6f7e3d`，2026-12-20（Asia/Shanghai）
+> 范围：Windows + MSVC v145 + C++23 命名模块，默认 `ACFT_RENDER_THREAD`（Render-only）路径。问题状态见 [issues.md](issues.md)，证据见[审阅快照](reviews/2026-12-19.md)、[2026-12-19 后续执行](reviews/2026-12-19-followup.md)、[鼠标复验补记](reviews/2026-12-19-mouse.md)、[2026-12-20 渲染健壮性执行](reviews/2026-12-20-render-robustness.md)、[事件信息与输入语义执行](reviews/2026-12-20-event-api.md)、[序列化与缓冲区安全执行](reviews/2026-12-20-serialization.md)与[验证收口执行](reviews/2026-12-20-verification.md)、[SER-02 修复执行](reviews/2026-12-20-ser-02.md)、[工具边界收口执行](reviews/2026-12-20-util-boundaries.md)、[EVT-01 执行](reviews/2026-12-20-evt-01.md)、[工具契约收尾执行](reviews/2026-12-20-utility-contracts.md)。
+> [返回文档入口](README.md) · [文档约定](conventions.md) · [问题与状态](issues.md) · [最近计划](plans/2026-12-20-utility-contracts.md)
 
 <a id="position"></a>
 ## 定位与支持边界
@@ -73,6 +73,8 @@
 - `Scope<T>` 唯一所有权；`Ref<T>` 强引用（控制块 refs/weak_refs 原子计数，`MakeRef`/`AllocateMakeRef` 合并分配）；`View<T>` 弱引用，`lock()` 用控制块 CAS 原子检查存活并加引用，过期返回空 `Ref`。一次性验证在 Debug/Release 均为 153 checks / 0 failures（见[执行记录](reviews/2026-12-19-execution.md#decision-4)）；不构成并发使用所有 API 的保证。
 - 主要所有者：`Engine::s_App` 持 Application，`Engine::s_Window` 持 Window；`LayerStack` 持 Layer；`MyLayer` 持自己的 `Ref<Window>`、`Ref<Renderer>`、相机与 Sprite；`Renderer` 持 Window、`m_RenderContext` 的相机/shader 及 GL 资源缓存；`ShaderLib` 持 Shader；事件订阅 key 为弱 View。
 - `ObjectPool`（事件池 1000 槽）、`LockfreeQueue`、`VectorRef`、`Buffer` 保留。`ObjectPool` 的地址边界、回退块与重复释放已收口（MEM-06，见[工具边界收口执行快照](reviews/2026-12-20-util-boundaries.md#summary)）；`LockfreeQueue` 只保留 `Ref<T>` 的串行用法，删除了 `Emplace`/Scope 分支，并发回收/ABA 仍未修（MEM-07）。其余见 [issues.md](issues.md)。
+- `Types.ixx` 的指针辅助契约已修（MEM-05）：`Is_View` / `Is_Ref_Or_Scope` 用 `value_type`，`PtrWrapperTraits::ele_type` 是元素类型；`GetRawPtr(Ref/Scope)` 返回 `get()`，对 View 短暂 lock 后返回借用指针（过期或空为 nullptr），`ViewEqual` 使用 `View::operator==`；`RefCast` / `ScopeCast` 只接受静态可转换的上转。`Scope<U>` 友元使 `ScopeCast` 的转换移动构造可访问 peer 的 `m_Obj`。
+- `Timer.ixx` 不再引用 `std::_Is_ratio_v`，`Duration_Convertible` 用公开的 `RatioPeriod`（`type`/`num`/`den`）；`ScopedTimer` 使用 `steady_clock`、`std::move` 回调，空 `std::function` 在析构时安全跳过。`UUID` 构造在互斥锁内取 128 位随机数（两个 `mt19937_64` 输出，零值重试），移动会清空两字段；它仍非 RFC 4122/密码学随机，并发测试只证明功能唯一性而非 TSAN 通过（GEN-01/GEN-02 见[工具契约收尾执行快照](reviews/2026-12-20-utility-contracts.md#summary)）。
 
 <a id="serialization"></a>
 ## 序列化与存档
@@ -99,3 +101,4 @@
 - 2026-12-20 SER-02 修复：`IsReadable` 在 EOF 查询后恢复流状态、新增 16 条断言（全套 4,092 checks）与最终 clean Rebuild 见[SER-02 修复执行快照](reviews/2026-12-20-ser-02.md#summary)。
 - 2026-12-20 工具边界收口：MEM-06 的 ObjectPool 边界修复、MEM-07/EVT-03 的无选型清理与事件名（4,097 checks、ASan Release、最终 clean Rebuild）见[工具边界收口执行快照](reviews/2026-12-20-util-boundaries.md#summary)。
 - 2026-12-20 EVT-01：同步默认不变，补全可选事件队列、恢复 `ScrollCallback`、resize 队列每帧排空取最新（4,115 checks、实窗 scroll/resize 探针、ASan Release、最终 clean Rebuild）见[EVT-01 执行快照](reviews/2026-12-20-evt-01.md#summary)。
+- 2026-12-20 工具契约收尾：MEM-05 指针辅助、GEN-01 Timer/ScopedTimer 与 MathHelper include、GEN-02 线程安全 UUID（4,135 checks、20 条新增、ASan Release、最终 clean Rebuild）见[工具契约收尾执行快照](reviews/2026-12-20-utility-contracts.md#summary)。
