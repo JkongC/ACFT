@@ -1,24 +1,25 @@
 module;
 
 #include <random>
-#include <chrono>
+#include <mutex>
 
 module UUID;
 
 static std::random_device random_device;
 static std::mt19937_64 rd_engine(random_device());
 static std::uniform_int_distribution<uint64_t> dist(0, UINT64_MAX);
+static std::mutex uuid_mutex;
 
 namespace ACFT
 {
 	UUID::UUID()
 	{
-		pack.low = dist(rd_engine);
-
-		auto now = std::chrono::system_clock::now();
-		auto ts = std::chrono::duration_cast<std::chrono::seconds>(now.time_since_epoch()).count();
-
-		pack.high = std::hash<decltype(ts)>()(ts);
+		std::lock_guard<std::mutex> lock(uuid_mutex);
+		do
+		{
+			pack.low = dist(rd_engine);
+			pack.high = dist(rd_engine);
+		} while (pack.low == 0 && pack.high == 0);
 	}
 
 	UUID::UUID(const UUID& other)
@@ -28,6 +29,7 @@ namespace ACFT
 	UUID::UUID(UUID&& other) noexcept
 		: pack(other.pack)
 	{
+		other.pack.low = 0;
 		other.pack.high = 0;
 	}
 
@@ -49,13 +51,17 @@ namespace ACFT
 
 	UUID& UUID::operator=(UUID&& other) noexcept
 	{
-		pack = other.pack;
-		other.pack.high = 0;
+		if (this != &other)
+		{
+			pack = other.pack;
+			other.pack.low = 0;
+			other.pack.high = 0;
+		}
 		return *this;
 	}
 
 	UUID::operator bool() const noexcept
 	{
-		return pack.high != 0;
+		return (pack.low | pack.high) != 0;
 	}
 }

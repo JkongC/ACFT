@@ -108,6 +108,9 @@ public:
 	using value_type = T;
 
 	template<typename U>
+	friend class Scope;
+
+	template<typename U>
 	friend class Ref;
 
 	friend bool operator==(const Scope<T>& lhs, const Scope<T>& rhs) noexcept

@@ -3,6 +3,7 @@ module;
 #include <type_traits>
 #include <cstdint>
 #include <bit>
+#include <limits>
 
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>

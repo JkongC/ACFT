@@ -2,6 +2,8 @@ export module Timer;
 
 import <chrono>;
 import <functional>;
+import <type_traits>;
+import <utility>;
 
 export namespace ACFT
 {
@@ -9,8 +11,16 @@ export namespace ACFT
 	export using millisecond = std::milli;
 	export using second = std::ratio<1, 1>;
 
+	template<typename period>
+	concept RatioPeriod = requires
+	{
+		typename period::type;
+		period::num;
+		period::den;
+	};
+
 	template<typename type, typename period>
-	concept Duration_Convertible = std::is_arithmetic_v<type> && std::_Is_ratio_v<period>;
+	concept Duration_Convertible = std::is_arithmetic_v<type> && RatioPeriod<period>;
 
 	template<typename Type = float, typename Period = millisecond>
 		requires Duration_Convertible<Type, Period>
@@ -52,20 +62,23 @@ export namespace ACFT
 		ScopedTimer() = delete;
 
 		ScopedTimer(std::function<void(Type)> callback)
-			: m_Callback(callback)
+			: m_Callback(std::move(callback))
 		{
-			this->m_Start = std::chrono::high_resolution_clock::now();
+			this->m_Start = std::chrono::steady_clock::now();
 		}
 
 		~ScopedTimer()
 		{
-			auto now = std::chrono::high_resolution_clock::now();
-			auto elapsed = std::chrono::duration_cast<std::chrono::duration<Type, Period>>(now - this->m_Start);
-			this->m_Callback(elapsed.count());
+			if (m_Callback)
+			{
+				auto now = std::chrono::steady_clock::now();
+				auto elapsed = std::chrono::duration_cast<std::chrono::duration<Type, Period>>(now - this->m_Start);
+				this->m_Callback(elapsed.count());
+			}
 		}
 
 	private:
-		std::chrono::time_point<std::chrono::high_resolution_clock> m_Start;
+		std::chrono::time_point<std::chrono::steady_clock> m_Start;
 		std::function<void(Type)> m_Callback;
 	};
 }

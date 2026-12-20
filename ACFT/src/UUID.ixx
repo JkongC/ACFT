@@ -23,6 +23,7 @@ namespace ACFT
 		UUID& operator=(const UUID& other) noexcept;
 		UUID& operator=(UUID&& other) noexcept;
 
+		// False for the moved-from state; every constructed UUID is non-zero.
 		operator bool() const noexcept;
 
 	private:

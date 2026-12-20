@@ -14,17 +14,17 @@ export module Types;
 export import Memory;
 
 export template<typename T>
-concept Is_Ref_Or_Scope = requires(T t)
+concept Is_View = requires(T t)
 {
-	typename T::element_type;
-	{ t.get() } -> std::convertible_to<typename T::element_type*>;
+	typename decltype(t.lock())::value_type;
+	{ t.lock().get() } -> std::convertible_to<typename decltype(t.lock())::value_type*>;
 };
 
 export template<typename T>
-concept Is_View = requires(T t)
+concept Is_Ref_Or_Scope = !Is_View<T> && requires(T t)
 {
-	typename decltype(t.lock())::element_type;
-	{ t.lock().get() } -> std::convertible_to<typename decltype(t.lock())::element_type*>;
+	typename T::value_type;
+	{ t.get() } -> std::convertible_to<typename T::value_type*>;
 };
 
 export template<typename T>
@@ -33,65 +33,41 @@ concept PtrWrapper = Is_Ref_Or_Scope<T> || Is_View<T>;
 export template<PtrWrapper Wrapper>
 struct PtrWrapperTraits
 {
-private:
-	static constexpr auto choose_type()
-	{
-		if constexpr (Is_View<Wrapper>)
-		{
-			return decltype(std::declval<Wrapper>().lock().get()){};
-		}
-		else
-		{
-			return typename Wrapper::element_type{};
-		}
-	}
-
-public:
-	using ele_type = decltype(choose_type());
+	using ele_type = typename Wrapper::value_type;
 };
 
 export template<typename T>
 struct ViewEqual
 {
-	bool operator()(const View<T>& one, const View<T>& other) const
+	bool operator()(const View<T>& one, const View<T>& other) const noexcept
 	{
-		auto va = one.lock();
-		auto vb = other.lock();
-		if (va && vb)
-		{
-			return va.get() == vb.get();
-		}
-
-		return false;
+		return one == other;
 	}
 };
 
 export template<typename T1, typename T2>
+	requires std::convertible_to<T2*, T1*>
 Ref<T1> RefCast(Ref<T2>&& ref)
 {
 	return Ref<T1>(std::forward<Ref<T2>>(ref));
 }
 
 export template<typename T1, typename T2>
+	requires std::convertible_to<T2*, T1*>
 Scope<T1> ScopeCast(Scope<T2>&& scope)
 {
 	return Scope<T1>(std::forward<Scope<T2>>(scope));
 }
 
+// For View the returned pointer is a non-owning borrow: the temporary strong
+// reference used to check liveness ends when this function returns.
 export template<PtrWrapper Wrapper>
-typename PtrWrapperTraits<Wrapper>::ele_type* GetRawPtr(const Wrapper& wrapper)
+typename PtrWrapperTraits<Wrapper>::ele_type* GetRawPtr(const Wrapper& wrapper) noexcept
 {
 	if constexpr (Is_View<Wrapper>)
 	{
 		auto sptr = wrapper.lock();
-		if (sptr)
-		{
-			return sptr.get();
-		}
-		else
-		{
-			return nullptr;
-		}
+		return sptr ? sptr.get() : nullptr;
 	}
 	else
 	{
