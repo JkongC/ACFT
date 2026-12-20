@@ -60,7 +60,6 @@ namespace ACFT
 		if (!s_Instance)
 		{
 			ACFT_LOG_FATAL("[Renderer] Error occurred: Trying to get the renderer without initializing it.");
-			exit(-1);
 		}
 
 		return s_Instance;

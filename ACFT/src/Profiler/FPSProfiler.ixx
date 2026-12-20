@@ -2,6 +2,9 @@ export module FPSProfiler;
 
 import Timer;
 
+// Opt-in diagnostic: enable with Config::UseFPSProfiler(true) before Engine::Start().
+// It is off by default, logs once per interval in logging-enabled builds, and
+// only counts RecordFrame() calls on the render loop (not fixed-step OnUpdate).
 namespace ACFT
 {
 	export class FPSProfiler

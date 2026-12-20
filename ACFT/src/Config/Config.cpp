@@ -1,15 +1,26 @@
 module Config;
 
+import <string_view>;
 import Image;
 import Renderer;
+import Log;
 
 namespace ACFT::Config
 {
 	static inline bool CONFIG_LOCKED = false;
 	
+	static bool CanSet(std::string_view setter)
+	{
+		if (CONFIG_LOCKED)
+		{
+			::ACFT_LOG_WARN("[Config] {} ignored: configuration is locked; configure before Engine::Start().", setter);
+			return false;
+		}
+		return true;
+	}
+
 	static inline RenderAPI RENDER_API = RenderAPI::OpenGL;
 
-	static inline std::filesystem::path TEXTURE_PATH = "textures";
 	static inline std::filesystem::path SHADER_PATH = "resources/shaders";
 
 	static inline Image WINDOW_ICON{};
@@ -25,12 +36,11 @@ namespace ACFT::Config
 		CONFIG_LOCKED = true;
 	}
 	
-	void SetRenderAPI(RenderAPI render_API)
+	bool SetRenderAPI(RenderAPI render_API)
 	{
-		if (!CONFIG_LOCKED) 
-		{
-			RENDER_API = render_API;
-		}
+		if (!CanSet("SetRenderAPI")) return false;
+		RENDER_API = render_API;
+		return true;
 	}
 
 	RenderAPI GetRenderAPI()
@@ -38,25 +48,11 @@ namespace ACFT::Config
 		return RENDER_API;
 	}
 
-	void SetTexturePath(std::filesystem::path path)
+	bool SetShaderPath(std::filesystem::path path)
 	{
-		if (!CONFIG_LOCKED)
-		{
-			TEXTURE_PATH = path;
-		}
-	}
-
-	std::filesystem::path GetTexturePath()
-	{
-		return TEXTURE_PATH;
-	}
-
-	void SetShaderPath(std::filesystem::path path)
-	{
-		if (!CONFIG_LOCKED) 
-		{
-			SHADER_PATH = path;
-		}
+		if (!CanSet("SetShaderPath")) return false;
+		SHADER_PATH = path;
+		return true;
 	}
 
 	std::filesystem::path GetShaderPath()
@@ -64,12 +60,11 @@ namespace ACFT::Config
 		return SHADER_PATH;
 	}
 
-	void SetWindowIcon(std::filesystem::path icon)
+	bool SetWindowIcon(std::filesystem::path icon)
 	{
-		if (!CONFIG_LOCKED) 
-		{
-			WINDOW_ICON.InitImage(icon);
-		}
+		if (!CanSet("SetWindowIcon")) return false;
+		WINDOW_ICON.InitImage(icon);
+		return true;
 	}
 
 	Image& GetWindowIcon()
@@ -77,12 +72,11 @@ namespace ACFT::Config
 		return WINDOW_ICON;
 	}
 
-	void SetWindowName(std::string name)
+	bool SetWindowName(std::string name)
 	{
-		if (!CONFIG_LOCKED) 
-		{
-			WINDOW_NAME = name;
-		}
+		if (!CanSet("SetWindowName")) return false;
+		WINDOW_NAME = name;
+		return true;
 	}
 
 	std::string_view GetWindowName()
@@ -90,13 +84,12 @@ namespace ACFT::Config
 		return WINDOW_NAME;
 	}
 
-	void SetWindowSize(int width, int height)
+	bool SetWindowSize(int width, int height)
 	{
-		if (!CONFIG_LOCKED) 
-		{
-			WINDOW_WIDTH = width;
-			WINDOW_HEIGHT = height;
-		}
+		if (!CanSet("SetWindowSize")) return false;
+		WINDOW_WIDTH = width;
+		WINDOW_HEIGHT = height;
+		return true;
 	}
 
 	std::pair<int, int> GetWindowSize()
@@ -104,12 +97,11 @@ namespace ACFT::Config
 		return { WINDOW_WIDTH, WINDOW_HEIGHT };
 	}
 
-	void SetWindowUserArea(UserAreaRect user_area)
+	bool SetWindowUserArea(UserAreaRect user_area)
 	{
-		if (!CONFIG_LOCKED)
-		{
-			WINDOW_USER_AREA = user_area;
-		}
+		if (!CanSet("SetWindowUserArea")) return false;
+		WINDOW_USER_AREA = user_area;
+		return true;
 	}
 
 	UserAreaRect GetWindowUserArea()
@@ -117,12 +109,11 @@ namespace ACFT::Config
 		return WINDOW_USER_AREA;
 	}
 
-	void UseFPSProfiler(bool use)
+	bool UseFPSProfiler(bool use)
 	{
-		if (!CONFIG_LOCKED) 
-		{
-			USE_FPS_PROFILER = use;
-		}
+		if (!CanSet("UseFPSProfiler")) return false;
+		USE_FPS_PROFILER = use;
+		return true;
 	}
 
 	bool IsFPSProfilerUsed()

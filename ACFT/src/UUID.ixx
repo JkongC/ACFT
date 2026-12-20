@@ -10,6 +10,7 @@ import <string_view>;
 
 namespace ACFT
 {
+	// Process-local random identifier: not RFC 4122 and not cryptographic.
 	export class ACFT_API UUID
 	{
 	public:

@@ -20,7 +20,7 @@ inline void GLClearError()
 inline void GLLogCall() {
 	GLenum err;
 	while (err = glGetError()) {
-		ACFT_GL_LOG("Error occured: {}", err);
+		ACFT_GL_LOG_ERROR("Error occured: {}", err);
 
 #if 1
 		__debugbreak();

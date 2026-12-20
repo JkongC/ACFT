@@ -33,7 +33,7 @@ namespace GLImplementations
 
 		if (glCheckFramebufferStatus(m_ID) != GL_FRAMEBUFFER_COMPLETE)
 		{
-			ACFT_GL_LOG("Failed to create FrameBuffer!");
+			ACFT_GL_LOG_ERROR("Failed to create FrameBuffer!");
 		}
 
 		glBindFramebuffer(GL_FRAMEBUFFER, 0);

@@ -62,7 +62,6 @@ namespace ACFT
 		if (!glfwInit())
 		{
 			ACFT_LOG_FATAL("Failed to initialize glfw!");
-			exit(-1);
 		}
 
 		glfwWindowHint(GLFW_DOUBLEBUFFER, GL_TRUE);
@@ -91,7 +90,6 @@ namespace ACFT
 		{
 			glfwTerminate();
 			ACFT_LOG_FATAL("Failed to initialize the window!");
-			exit(-1);
 		}
 
 		// Adjust the window's location, then show it.
@@ -132,10 +130,9 @@ namespace ACFT
 		if (glewInit() != GLEW_OK)
 		{
 			ACFT_LOG_FATAL("Failed to initialize glew!");
-			exit(-1);
 		}
 
-		ACFT_GL_LOG("OpenGL Version: {}", reinterpret_cast<const char*>(glGetString(GL_VERSION)));
+		ACFT_GL_LOG_INFO("OpenGL Version: {}", reinterpret_cast<const char*>(glGetString(GL_VERSION)));
 
 		
 		glfwSetCursorPosCallback(m_RawWindow, customized_border ? MousePosCallbackBorderless : MousePosCallback);

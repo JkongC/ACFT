@@ -335,7 +335,7 @@ namespace GLImplementations
 
 		const int location = glGetUniformLocation(m_Identifier, key.c_str());
 		if (location == -1)
-			ACFT_GL_LOG("Uniform '{}' doesn't exist.", name);
+			ACFT_GL_LOG_WARN("Uniform '{}' doesn't exist.", name);
 
 		m_UniformLocationCache.emplace(key, location);
 		return location;

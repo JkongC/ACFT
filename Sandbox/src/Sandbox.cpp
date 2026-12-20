@@ -223,7 +223,6 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PWSTR pCmdLine
 		using namespace ACFT::Config;
 		SetWindowIcon("resources/imgs/acft_icon.png");
 		SetWindowName("Sandbox");
-		UseFPSProfiler(false);
 		SetWindowSize(1660, 1000);
 		//SetWindowUserArea({ 10, 10, 80, 10, false });
 	}
@@ -238,7 +237,6 @@ int main(int argc, char** argv)
 		using namespace ACFT::Config;
 		SetWindowIcon("resources/imgs/acft_icon.png");
 		SetWindowName("Sandbox");
-		UseFPSProfiler(false);
 		SetWindowSize(1660, 1000);
 		//SetWindowUserArea({ 10, 10, 80, 10, false });
 	}
