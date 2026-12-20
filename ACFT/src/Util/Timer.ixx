@@ -54,6 +54,42 @@ export namespace ACFT
 		std::chrono::time_point<std::chrono::steady_clock> m_Last;
 	};
 
+	// RUN-06: deterministic fixed-step accounting for the default main loop.
+	// step and max_elapsed must be positive. One Advance() adds at most
+	// max_elapsed so a long stall cannot trigger an unbounded catch-up.
+	export class FixedStepAccumulator
+	{
+	public:
+		FixedStepAccumulator(std::chrono::nanoseconds step, std::chrono::nanoseconds max_elapsed) noexcept
+			: m_Step(step), m_MaxElapsed(max_elapsed)
+		{ }
+		
+		int Advance(std::chrono::nanoseconds elapsed) noexcept
+		{
+			if (elapsed <= std::chrono::nanoseconds::zero())
+				return 0;
+			
+			m_Accumulated += elapsed < m_MaxElapsed ? elapsed : m_MaxElapsed;
+			
+			int steps = 0;
+			while (m_Accumulated >= m_Step)
+			{
+				m_Accumulated -= m_Step;
+				++steps;
+			}
+			return steps;
+		}
+		
+		std::chrono::nanoseconds GetStep() const noexcept { return m_Step; }
+		std::chrono::nanoseconds GetAccumulated() const noexcept { return m_Accumulated; }
+		std::chrono::nanoseconds GetTimeUntilNextStep() const noexcept { return m_Step - m_Accumulated; }
+		
+	private:
+		std::chrono::nanoseconds m_Step;
+		std::chrono::nanoseconds m_MaxElapsed;
+		std::chrono::nanoseconds m_Accumulated{};
+	};
+	
 	template<typename Type = float, typename Period = millisecond>
 		requires Duration_Convertible<Type, Period>
 	class ScopedTimer

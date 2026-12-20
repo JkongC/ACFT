@@ -29,6 +29,14 @@ namespace ACFT
 {
 	constexpr int fThreads = Config::CompileTime::GetFunctionalThreadCount();
 	
+	namespace
+	{
+		// RUN-06: fixed update cadence for the default Render-only main loop.
+		constexpr int defaultFixedUpdateHz = 60;
+		constexpr std::chrono::nanoseconds defaultFixedUpdateStep{ 1'000'000'000 / defaultFixedUpdateHz };
+		constexpr std::chrono::milliseconds maxUpdateCatchUp{ 100 };
+	}
+	
 	std::binary_semaphore windowReady{ 0 };
 	std::counting_semaphore<fThreads> appReady{ 0 };
 	std::binary_semaphore rendererContextCleaned{ 0 };
@@ -221,7 +229,7 @@ namespace ACFT
 		auto& window = Engine::s_Window;
 		NormalTimer timer;
 
-		if (IsEventThreadUsed())
+		if constexpr (IsEventThreadUsed())
 		{
 			while (running)
 			{
@@ -233,24 +241,44 @@ namespace ACFT
 				}
 			}
 		}
+		else if constexpr (IsRenderThreadUsed())
+		{
+			// RUN-06: the default main loop calls OnUpdate at a fixed 60 Hz. Sleep
+			// until the next step is due instead of spinning, accumulate the actual
+			// steady-clock elapsed, and cap one catch-up at 100 ms (6 steps).
+			FixedStepAccumulator update_steps{ defaultFixedUpdateStep, maxUpdateCatchUp };
+			const float fixed_time_step = static_cast<float>(defaultFixedUpdateStep.count()) / 1'000'000.0f;
+			auto previous = std::chrono::steady_clock::now();
+			
+			while (!window->ShouldClose())
+			{
+				const auto now = std::chrono::steady_clock::now();
+				const int steps = update_steps.Advance(std::chrono::duration_cast<std::chrono::nanoseconds>(now - previous));
+				previous = now;
+				
+				for (int i = 0; i < steps; ++i)
+				{
+					app->OnUpdate(fixed_time_step);
+					if (window->ShouldClose())
+						break;
+				}
+				
+				if (window->ShouldClose())
+					break;
+				
+				// No wake-up handshake: ShouldClose is checked after each sleep, which
+				// is at most one 60 Hz step (16.67 ms).
+				std::this_thread::sleep_for(update_steps.GetTimeUntilNextStep());
+			}
+			
+			running.store(false, std::memory_order_release);
+		}
 		else
 		{
 			while (!window->ShouldClose())
 			{
 				app->OnUpdate(timer.GetElapsedAndFlush());
-
-				if constexpr (!IsRenderThreadUsed())
-				{
-					app->OnRender();
-				}
-				else
-				{
-					// VSync only throttles the render thread, so this loop would otherwise
-					// spin at full speed (RUN-06). A short sleep lowers CPU use without
-					// adding a wake-up handshake: exit is still observed via ShouldClose
-					// and the atomic `running` flag.
-					std::this_thread::sleep_for(std::chrono::milliseconds(1));
-				}
+				app->OnRender();
 			}
 
 			running.store(false, std::memory_order_release);
