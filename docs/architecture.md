@@ -1,8 +1,8 @@
 # ACFT 架构与运行事实
 
-> 类型：常驻 · 事实 ｜ 最近核对：`render_dev` @ `2c01438`，2026-12-20（Asia/Shanghai）
-> 范围：Windows + MSVC v145 + C++23 命名模块，默认 `ACFT_RENDER_THREAD`（Render-only）路径。问题状态见 [issues.md](issues.md)，证据见[审阅快照](reviews/2026-12-19.md)、[2026-12-19 后续执行](reviews/2026-12-19-followup.md)、[鼠标复验补记](reviews/2026-12-19-mouse.md)、[2026-12-20 渲染健壮性执行](reviews/2026-12-20-render-robustness.md)、[事件信息与输入语义执行](reviews/2026-12-20-event-api.md)、[序列化与缓冲区安全执行](reviews/2026-12-20-serialization.md)与[验证收口执行](reviews/2026-12-20-verification.md)、[SER-02 修复执行](reviews/2026-12-20-ser-02.md)、[工具边界收口执行](reviews/2026-12-20-util-boundaries.md)、[EVT-01 执行](reviews/2026-12-20-evt-01.md)、[工具契约收尾执行](reviews/2026-12-20-utility-contracts.md)、[REN-08 执行](reviews/2026-12-20-ren-08-textures.md)、[REN-08 显示补验](reviews/2026-12-20-ren-08-visual.md)。
-> [返回文档入口](README.md) · [文档约定](conventions.md) · [问题与状态](issues.md) · [最近计划](plans/2026-12-20-ren-08-textures.md)
+> 类型：常驻 · 事实 ｜ 最近核对：`render_dev` @ `9c75f15`，2026-12-20（Asia/Shanghai）
+> 范围：Windows + MSVC v145 + C++23 命名模块，默认 `ACFT_RENDER_THREAD`（Render-only）路径。问题状态见 [issues.md](issues.md)，证据见[审阅快照](reviews/2026-12-19.md)、[2026-12-19 后续执行](reviews/2026-12-19-followup.md)、[鼠标复验补记](reviews/2026-12-19-mouse.md)、[2026-12-20 渲染健壮性执行](reviews/2026-12-20-render-robustness.md)、[事件信息与输入语义执行](reviews/2026-12-20-event-api.md)、[序列化与缓冲区安全执行](reviews/2026-12-20-serialization.md)与[验证收口执行](reviews/2026-12-20-verification.md)、[SER-02 修复执行](reviews/2026-12-20-ser-02.md)、[工具边界收口执行](reviews/2026-12-20-util-boundaries.md)、[EVT-01 执行](reviews/2026-12-20-evt-01.md)、[工具契约收尾执行](reviews/2026-12-20-utility-contracts.md)、[REN-08 执行](reviews/2026-12-20-ren-08-textures.md)、[REN-08 显示补验](reviews/2026-12-20-ren-08-visual.md)、[REN-06 执行](reviews/2026-12-20-ren-06-camera.md)。
+> [返回文档入口](README.md) · [文档约定](conventions.md) · [问题与状态](issues.md) · [最近计划](plans/2026-12-20-ren-06-camera.md)
 
 <a id="position"></a>
 ## 定位与支持边界
@@ -65,7 +65,7 @@
 - **图元**：`point→GL_POINTS`、`line→GL_LINES`；`triangle`、`square`、`cube` 与由 `IndexGenerator<TriangleFan>` 编码为三角形列表的 `triangle_fan` 使用 `GL_TRIANGLES`。索引数：非 fan 为 `floor(V / VertexCountPerPrimitive) * IndexCountPerPrimitive`，fan 为 `V >= 3 ? (V-2)*3 : 0`。`InitContext` 初始化六种图元（含此前缺失的 line）。`triangle_fan` 若超过单批 1002 顶点会拆批，后一批从新的扇心开始，不保证跨批连续扇面。
 - `BeginScene` 清颜色；`EndScene` 排空 resize 队列、只对最新有效 `WindowSizeInfo` 调一次 `glViewport`，随后 `SwapFrameBuffers`（不再遍历 VAO/VBO 绘制）。`DrawPipeline` 仍属未接线/冻结范围。
 - 资源链：`Image`（stb_image；正常加载统一请求 4 通道归一化为 RGBA，源通道非 4 时记 warn）→ `Atlas`（RGBA CPU 拼图；按写入行序分配 V 带：row 0 映射到低 V `0..1/rows`，不再倒序）→ `Sprite::UseAtlas` 取得每帧 `Texture` 句柄并可 `AccumulateTime`（`m_IntervalMs<=0` 或空帧不播放）；`Renderer::MakeTexture` 将图集上传为 `GLTexture` 并缓存。`GLShader` 的 basic shader 内嵌（`#version 420 core`），`ShaderLib` 持强引用；shader 编译/链接状态有检查与 info log，失败返回 0 且不缓存，`u_Texture` 显式绑定到纹理单元 0；`Renderer::CleanRenderer` 调 `ShaderLib::Cleanup` 清空 shader 引用并复位初始化状态。**Vertex 唯一受支持布局是 Pos+UV（20 字节）**；Color/Texture 顶点属性路径已删除，`GetSize()` 按现存组件计算。
-- 其它：`OrthographicCamera` 只在 scale=1、无旋转等简单条件下验证；未启用深度测试/剔除/MSAA，DPI 与快速 resize 未完整处理；`PerspectiveCamera`、`RenderPipeline`、`FrameBuffer`、FBO 存储等仍是半成品/冻结（见 [issues.md](issues.md)）。
+- **相机（REN-06）**：`OrthographicCamera::GetVPMatrix(w,h)` 的缩放/旋转已移到视图变换：`ortho(-w/2, w/2, -h/2, h/2) * R(angle) * S(scale) * T(-center)`，`center=(Pos.x+w/2, Pos.y+h/2)`；角度为弧度、正角逆时针，`scale=1` 且 `angle=0` 时与原矩阵一致，`Pos` 仍是可见世界矩形左下角。`WindowPosToWorldPos` 是它的逆（含旋转与 `scale≠1` 的中心偏移），customized border 的 user area 与百分比 user area 按与 `SetWindowDrawArea` 相同的整数像素矩形换算（否则按整窗）。`PerspectiveCamera` 可实例化：`OnEvent` 为空，VP 由 `Pos`、yaw/pitch（弧度；yaw=0/pitch=0 朝 -Z、+Y 向上，正 yaw 朝 +X，正 pitch 向上）、垂直 `FOV` 与传入宽高 aspect 构造，near/far 固定 0.1/100，pitch 仅计算时夹到 ±(π/2−0.0001)。`OpenGLRenderer` 记录 `SetWindowDrawArea` 实际设置的视口像素宽高并在 `DrawTesselator` 传给相机（`EndScene` resize 排水同步；未设置前回退窗口宽高）；`WindowPosToWorldPos` 仍假设 customized 窗口使用 user-area 视口。未启用深度测试/剔除/MSAA，DPI 与快速 resize 未完整处理；`RenderPipeline`、`FrameBuffer`、FBO 存储等仍是半成品/冻结（见 [issues.md](issues.md)）。
 
 <a id="memory"></a>
 ## 内存与所有权
@@ -104,3 +104,4 @@
 - 2026-12-20 工具契约收尾：MEM-05 指针辅助、GEN-01 Timer/ScopedTimer 与 MathHelper include、GEN-02 线程安全 UUID（4,135 checks、20 条新增、ASan Release、最终 clean Rebuild）见[工具契约收尾执行快照](reviews/2026-12-20-utility-contracts.md#summary)。
 - 2026-12-20 REN-08：`Atlas` 多行 UV 改为按行写入顺序、`Image` 统一请求 4 通道 RGBA 并对非 RGBA 源记 warn（4,143 checks、2×2 Atlas 回归、ASan Release、最终 clean Rebuild）见[REN-08 执行快照](reviews/2026-12-20-ren-08-textures.md#summary)。
 - 2026-12-20 REN-08 显示补验：真实窗口画 2×2、3 通道 PPM 图集，CUA 截图四色 bbox/中心像素与象限一致，4 条转换 warn；复原后 Release/Debug clean Rebuild 与默认截图未变，见[REN-08 显示补验](reviews/2026-12-20-ren-08-visual.md#summary)。
+- 2026-12-20 REN-06：正交相机世界空间旋转/缩放与 `WindowPosToWorldPos` 逆、`PerspectiveCamera`、视口尺寸来源（4,166 checks、23 条新增、+90° 实窗旋转 bbox 与系统鼠标中心点击、ASan Release、最终 clean Rebuild）见[REN-06 执行快照](reviews/2026-12-20-ren-06-camera.md#summary)。

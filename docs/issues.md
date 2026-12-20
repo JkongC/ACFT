@@ -1,9 +1,9 @@
 # ACFT 问题与状态
 
-> 类型：常驻 · 状态 ｜ 最近核对：`render_dev` @ `2c01438`，2026-12-20（Asia/Shanghai）
+> 类型：常驻 · 状态 ｜ 最近核对：`render_dev` @ `9c75f15`，2026-12-20（Asia/Shanghai）
 > 用法：ID 是稳定引用，不换号。状态取值：`resolved`（已验证或已不在验收构建）、`partial`（主要部分已做，边界仍在）、`open`（未修）、`known debt`（已接受暂不修）、`frozen`（明确冻结/未接线）。
-> 原始证据统一见[审阅快照的完整问题清单](reviews/2026-12-19.md#findings)，首轮执行见[执行记录](reviews/2026-12-19-execution.md)，2026-12-19 后续见[后续执行快照](reviews/2026-12-19-followup.md#summary)与[鼠标复验补记](reviews/2026-12-19-mouse.md#summary)，2026-12-20 见[渲染健壮性执行快照](reviews/2026-12-20-render-robustness.md#summary)、[事件信息与输入语义执行快照](reviews/2026-12-20-event-api.md#summary)、[序列化与缓冲区安全执行快照](reviews/2026-12-20-serialization.md#summary)与[验证收口执行快照](reviews/2026-12-20-verification.md#summary)及[SER-02 修复执行快照](reviews/2026-12-20-ser-02.md#summary)、[工具边界收口执行快照](reviews/2026-12-20-util-boundaries.md#summary)及[EVT-01 执行快照](reviews/2026-12-20-evt-01.md#summary)及[工具契约收尾执行快照](reviews/2026-12-20-utility-contracts.md#summary)、[REN-08 执行快照](reviews/2026-12-20-ren-08-textures.md#summary)、[REN-08 显示补验](reviews/2026-12-20-ren-08-visual.md#summary)。问题不重复展开长证据。
-> [返回文档入口](README.md) · [文档约定](conventions.md) · [当前架构](architecture.md) · [最近计划](plans/2026-12-20-ren-08-textures.md)
+> 原始证据统一见[审阅快照的完整问题清单](reviews/2026-12-19.md#findings)，首轮执行见[执行记录](reviews/2026-12-19-execution.md)，2026-12-19 后续见[后续执行快照](reviews/2026-12-19-followup.md#summary)与[鼠标复验补记](reviews/2026-12-19-mouse.md#summary)，2026-12-20 见[渲染健壮性执行快照](reviews/2026-12-20-render-robustness.md#summary)、[事件信息与输入语义执行快照](reviews/2026-12-20-event-api.md#summary)、[序列化与缓冲区安全执行快照](reviews/2026-12-20-serialization.md#summary)与[验证收口执行快照](reviews/2026-12-20-verification.md#summary)及[SER-02 修复执行快照](reviews/2026-12-20-ser-02.md#summary)、[工具边界收口执行快照](reviews/2026-12-20-util-boundaries.md#summary)及[EVT-01 执行快照](reviews/2026-12-20-evt-01.md#summary)及[工具契约收尾执行快照](reviews/2026-12-20-utility-contracts.md#summary)、[REN-08 执行快照](reviews/2026-12-20-ren-08-textures.md#summary)、[REN-08 显示补验](reviews/2026-12-20-ren-08-visual.md#summary)、[REN-06 执行快照](reviews/2026-12-20-ren-06-camera.md#summary)。问题不重复展开长证据。
+> [返回文档入口](README.md) · [文档约定](conventions.md) · [当前架构](architecture.md) · [最近计划](plans/2026-12-20-ren-06-camera.md)
 
 <a id="active"></a>
 ## 仍需关注（open / partial / known debt）
@@ -16,8 +16,7 @@
 | EVT-03 | S2 | open | **2026-12-20**：5 个内置事件类型已补 `Name(...)`；源码/架构注明支持配置为单一（render 线程）事件域，仍无跨线程锁。下一步：跨线程事件时再做锁/每线程队列。 |
 | MEM-07 | S2 | open | **2026-12-20**：已删未用的 `Emplace`、`AtomicScopeNode` 与 `QueueNodeType`，只保留 `Ref<T>` 路径并注明 Push/Pop 必须串行；并发回收/ABA 与 hazard/epoch 未修，仍 open。 |
 | MEM-08 | S2 | partial | `Optional` 已删除；`VectorRef` 的问题仍在，随 RenderPipeline 冻结。 |
-| REN-06 | S2 | open | `PerspectiveCamera` 半成品（未 override 纯虚 `OnEvent` 等）；`OrthographicCamera` 只在 scale=1、无旋转等简单情形验证。 |
-| REN-11 | S2 | open | 无深度测试/剔除/MSAA，DPI、快速 resize 等按原样保留；仅验证单窗口 scale=1 2D。 |
+| REN-11 | S2 | open | 无深度测试/剔除/MSAA，DPI、快速 resize 等按原样保留；仅验证单窗口 2D（REN-06 另补了正交旋转/缩放的数学与实窗 +90° 探针）。 |
 | GEN-04 | S3 | open | 日志/配置/FPS/UUID 的细节约定未改（FATAL 不终止、Dist 无日志、FPS 默认不可见等）。 |
 | RED-01 | S3 | partial | 已删 CoGenerator/Optional/TypeInfo/MetaGen/Storage/TemplateHelper.ixx 与 Reflection.hpp；仍余 ACFTEngine.h、Application.cpp、Base_glm.ixx、Reflection.h 等待确认候选。 |
 | RED-02 | S3 | partial | 已删 `m_UsingBasicShader`、Sandbox 的 `m_EventQueue`、`Sprite::UseAtlas(Scope<Atlas>)` 等；`m_CurrentPrimitive`/`SetPrimitive` 等仍保留，未全部清理。 |
@@ -63,6 +62,7 @@
 | GEN-01 | S2 | **2026-12-20**：`Duration_Convertible` 去掉 `std::_Is_ratio_v`，改用公开 `RatioPeriod`（`type/num/den`）；`ScopedTimer` 空回调安全、`steady_clock`、移动回调；`MathHelper` 补 `<limits>`。新增 5 checks 与编译断言，见[快照](reviews/2026-12-20-utility-contracts.md#summary)。 |
 | GEN-02 | S2 | **2026-12-20**：UUID 在互斥锁内生成两次 64 位随机值（零值重试），不再用时间哈希；`operator bool` 检查两个字段，移动清零、自移动安全。4 线程唯一性回归、共 6 checks，见[快照](reviews/2026-12-20-utility-contracts.md#summary)。仍非 RFC 4122。 |
 | REN-08 | S2 | **2026-12-20**：多行 Atlas UV 改为按写入行顺序的 V 带（`row/rows .. (row+1)/rows`）；Image 加载统一请求 RGBA、非 RGBA 源记 warn 后转换；保留失败/空数据与下游 RGBA 检查。新增 8 checks（2×2 Atlas UV/中点采样、PGM/PPM 转 RGBA），见[REN-08 执行快照](reviews/2026-12-20-ren-08-textures.md#summary)；真实窗口 2×2 三通道 PPM 显示见[显示补验](reviews/2026-12-20-ren-08-visual.md#summary)。 |
+| REN-06 | S2 | **2026-12-20**：正交相机 VP 改为围绕视图中心的世界空间 `R(angle) * S(scale)` 后再正交投影（`scale=1`、`angle=0` 与旧矩阵一致）；`WindowPosToWorldPos` 成为同 VP 的逆（含旋转与缩放中心，user area 用整数像素矩形）；`PerspectiveCamera` 补 `OnEvent` 并用 Pos/yaw/pitch/FOV/传入 aspect 构造、极点 pitch 夹紧；`OpenGLRenderer` 用 `SetWindowDrawArea` 实际设置的视口宽高传给相机并同步 resize 排水。新增 23 checks（总数 4,166）；实窗 +90° 旋转截图（bbox 98×138，默认 137×98）与系统鼠标中心点击 (828,499) 通过，见[REN-06 执行快照](reviews/2026-12-20-ren-06-camera.md#summary)。 |
 
 <a id="frozen"></a>
 ## 冻结（frozen）
@@ -87,5 +87,6 @@
 - **2026-12-20 EVT-01**：见[EVT-01 执行快照](reviews/2026-12-20-evt-01.md#verification)。默认同步回调未改，补全可选队列（新增 18 条断言，总共 4,115 checks）、恢复并注册 `ScrollCallback`、resize 每帧排空取最新（40 条探针→drained=30/latest=679×519）。Release/Debug 普通、ASan Release 与最终 clean Rebuild 通过；最终 Sandbox 截图、Escape、16 字节存档通过。未测真实快速拖动窗口的帧级延迟/DPI；`MEM-07` / `EVT-03` 的并发边界仍 open。
 - **2026-12-20 工具契约收尾**：见[快照](reviews/2026-12-20-utility-contracts.md#verification)。新增 20 checks（MEM-05 9 / Timer 5 / UUID 6），全套 4,135；Release/Debug 与 ASan Release 通过，Release `--scale=10` 为 40,135；clean Rebuild 与最终 Sandbox 通过。并发 UUID 只验唯一性（没有 TSAN），`GetRawPtr(View)` 是借用；未重跑 ASan Debug 或 `--scale=200`。
 - **2026-12-20 REN-08**：见[REN-08 执行快照](reviews/2026-12-20-ren-08-textures.md#verification)。新增 8 checks（总数 4,143）；2×2 Atlas UV/中点采样与 PGM/PPM 转 RGBA、2 条转换 warn、4 通道 PNG 通过；Release/Debug/ASan Release 与最终 clean Rebuild 通过。**已补做**真实窗口 2×2 三通道 PPM 图集显示（CUA 截图 + Pillow 像素核对，四色与象限正确），见[REN-08 显示补验](reviews/2026-12-20-ren-08-visual.md#summary)；未重跑 ASan Debug 或 `--scale=200`。
+- **2026-12-20 REN-06**：见[REN-06 执行快照](reviews/2026-12-20-ren-06-camera.md#verification)。新增 23 条正交/透视/视口数学 checks（总数 4,166）；Release / Debug / ASan Release 0 failure；实窗 +90° 旋转截图 bbox 98×138（默认 137×98），系统鼠标点击中心日志 (828,499) 接近理论 (830,500)；复原后 clean Rebuild 与默认 Sandbox / Escape / 存档通过。透视相机只在 CPU 上验证；未对 whole/user 视口切换或自定义 user area 做真窗量测，未重跑 ASan Debug、`--scale=10` 或 `--scale=200`；`scale` 仍须非零。
 - 其余未验证边界保持[执行记录](reviews/2026-12-19-execution.md#verification)所列：其它线程配置未构建；FBO/非 Sandbox 路径未实际执行；未做精确毫秒帧间隔测量。验证轮之外仍没有 TSAN / 未初始化读检查 / 泄漏统计 / 长时间 GUI soak。
 - 可重现性提醒：`data/` 不在 postbuild 中；Debug 输出目录需要自行准备 `data/pos_data.ado` 才能走 SavePos/LoadPos 的自定义路径（缺失时读取失败会走默认位置，不应作为已验证）。
