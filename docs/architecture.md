@@ -1,8 +1,8 @@
 # ACFT 架构与运行事实
 
-> 类型：常驻 · 事实 ｜ 最近核对：`render_dev` @ `e6f7e3d`，2026-12-20（Asia/Shanghai）
-> 范围：Windows + MSVC v145 + C++23 命名模块，默认 `ACFT_RENDER_THREAD`（Render-only）路径。问题状态见 [issues.md](issues.md)，证据见[审阅快照](reviews/2026-12-19.md)、[2026-12-19 后续执行](reviews/2026-12-19-followup.md)、[鼠标复验补记](reviews/2026-12-19-mouse.md)、[2026-12-20 渲染健壮性执行](reviews/2026-12-20-render-robustness.md)、[事件信息与输入语义执行](reviews/2026-12-20-event-api.md)、[序列化与缓冲区安全执行](reviews/2026-12-20-serialization.md)与[验证收口执行](reviews/2026-12-20-verification.md)、[SER-02 修复执行](reviews/2026-12-20-ser-02.md)、[工具边界收口执行](reviews/2026-12-20-util-boundaries.md)、[EVT-01 执行](reviews/2026-12-20-evt-01.md)、[工具契约收尾执行](reviews/2026-12-20-utility-contracts.md)。
-> [返回文档入口](README.md) · [文档约定](conventions.md) · [问题与状态](issues.md) · [最近计划](plans/2026-12-20-utility-contracts.md)
+> 类型：常驻 · 事实 ｜ 最近核对：`render_dev` @ `2c01438`，2026-12-20（Asia/Shanghai）
+> 范围：Windows + MSVC v145 + C++23 命名模块，默认 `ACFT_RENDER_THREAD`（Render-only）路径。问题状态见 [issues.md](issues.md)，证据见[审阅快照](reviews/2026-12-19.md)、[2026-12-19 后续执行](reviews/2026-12-19-followup.md)、[鼠标复验补记](reviews/2026-12-19-mouse.md)、[2026-12-20 渲染健壮性执行](reviews/2026-12-20-render-robustness.md)、[事件信息与输入语义执行](reviews/2026-12-20-event-api.md)、[序列化与缓冲区安全执行](reviews/2026-12-20-serialization.md)与[验证收口执行](reviews/2026-12-20-verification.md)、[SER-02 修复执行](reviews/2026-12-20-ser-02.md)、[工具边界收口执行](reviews/2026-12-20-util-boundaries.md)、[EVT-01 执行](reviews/2026-12-20-evt-01.md)、[工具契约收尾执行](reviews/2026-12-20-utility-contracts.md)、[REN-08 执行](reviews/2026-12-20-ren-08-textures.md)。
+> [返回文档入口](README.md) · [文档约定](conventions.md) · [问题与状态](issues.md) · [最近计划](plans/2026-12-20-ren-08-textures.md)
 
 <a id="position"></a>
 ## 定位与支持边界
@@ -64,7 +64,7 @@
 - **容量**：`defaultPrimitivePerDraw = 1000`。VBO 的最大字节数 = 顶点容量 × `VertexBufferLayout::GetStride()`（当前 Pos+UV 为 20 字节）。除 `triangle_fan` 外顶点容量为 `1000 * VertexCountPerPrimitive(primitive)`；`triangle_fan` 为 `1000 + 2`。EBO 用同一 `1000` 个图元调用 `GenerateByMode<mode>(1000)`，因此 VBO 与 EBO 覆盖同一批容量。
 - **图元**：`point→GL_POINTS`、`line→GL_LINES`；`triangle`、`square`、`cube` 与由 `IndexGenerator<TriangleFan>` 编码为三角形列表的 `triangle_fan` 使用 `GL_TRIANGLES`。索引数：非 fan 为 `floor(V / VertexCountPerPrimitive) * IndexCountPerPrimitive`，fan 为 `V >= 3 ? (V-2)*3 : 0`。`InitContext` 初始化六种图元（含此前缺失的 line）。`triangle_fan` 若超过单批 1002 顶点会拆批，后一批从新的扇心开始，不保证跨批连续扇面。
 - `BeginScene` 清颜色；`EndScene` 排空 resize 队列、只对最新有效 `WindowSizeInfo` 调一次 `glViewport`，随后 `SwapFrameBuffers`（不再遍历 VAO/VBO 绘制）。`DrawPipeline` 仍属未接线/冻结范围。
-- 资源链：`Image`（stb_image，仅接受 RGBA 图集）→ `Atlas`（CPU 拼图、UV）→ `Sprite::UseAtlas` 取得每帧 `Texture` 句柄并可 `AccumulateTime`（`m_IntervalMs<=0` 或空帧不播放）；`Renderer::MakeTexture` 将图集上传为 `GLTexture` 并缓存。`GLShader` 的 basic shader 内嵌（`#version 420 core`），`ShaderLib` 持强引用；shader 编译/链接状态有检查与 info log，失败返回 0 且不缓存，`u_Texture` 显式绑定到纹理单元 0；`Renderer::CleanRenderer` 调 `ShaderLib::Cleanup` 清空 shader 引用并复位初始化状态。**Vertex 唯一受支持布局是 Pos+UV（20 字节）**；Color/Texture 顶点属性路径已删除，`GetSize()` 按现存组件计算。
+- 资源链：`Image`（stb_image；正常加载统一请求 4 通道归一化为 RGBA，源通道非 4 时记 warn）→ `Atlas`（RGBA CPU 拼图；按写入行序分配 V 带：row 0 映射到低 V `0..1/rows`，不再倒序）→ `Sprite::UseAtlas` 取得每帧 `Texture` 句柄并可 `AccumulateTime`（`m_IntervalMs<=0` 或空帧不播放）；`Renderer::MakeTexture` 将图集上传为 `GLTexture` 并缓存。`GLShader` 的 basic shader 内嵌（`#version 420 core`），`ShaderLib` 持强引用；shader 编译/链接状态有检查与 info log，失败返回 0 且不缓存，`u_Texture` 显式绑定到纹理单元 0；`Renderer::CleanRenderer` 调 `ShaderLib::Cleanup` 清空 shader 引用并复位初始化状态。**Vertex 唯一受支持布局是 Pos+UV（20 字节）**；Color/Texture 顶点属性路径已删除，`GetSize()` 按现存组件计算。
 - 其它：`OrthographicCamera` 只在 scale=1、无旋转等简单条件下验证；未启用深度测试/剔除/MSAA，DPI 与快速 resize 未完整处理；`PerspectiveCamera`、`RenderPipeline`、`FrameBuffer`、FBO 存储等仍是半成品/冻结（见 [issues.md](issues.md)）。
 
 <a id="memory"></a>
@@ -102,3 +102,4 @@
 - 2026-12-20 工具边界收口：MEM-06 的 ObjectPool 边界修复、MEM-07/EVT-03 的无选型清理与事件名（4,097 checks、ASan Release、最终 clean Rebuild）见[工具边界收口执行快照](reviews/2026-12-20-util-boundaries.md#summary)。
 - 2026-12-20 EVT-01：同步默认不变，补全可选事件队列、恢复 `ScrollCallback`、resize 队列每帧排空取最新（4,115 checks、实窗 scroll/resize 探针、ASan Release、最终 clean Rebuild）见[EVT-01 执行快照](reviews/2026-12-20-evt-01.md#summary)。
 - 2026-12-20 工具契约收尾：MEM-05 指针辅助、GEN-01 Timer/ScopedTimer 与 MathHelper include、GEN-02 线程安全 UUID（4,135 checks、20 条新增、ASan Release、最终 clean Rebuild）见[工具契约收尾执行快照](reviews/2026-12-20-utility-contracts.md#summary)。
+- 2026-12-20 REN-08：`Atlas` 多行 UV 改为按行写入顺序、`Image` 统一请求 4 通道 RGBA 并对非 RGBA 源记 warn（4,143 checks、2×2 Atlas 回归、ASan Release、最终 clean Rebuild）见[REN-08 执行快照](reviews/2026-12-20-ren-08-textures.md#summary)。
