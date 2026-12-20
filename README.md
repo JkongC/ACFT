@@ -6,7 +6,7 @@ ACFT 是一个学习性质的小型游戏引擎实验项目，使用 C++23 和 O
 
 ## 快速开始
 
-目前在 Windows x64 上用 Visual Studio 18（MSVC v145）测试通过，显卡驱动需支持 OpenGL 4.5。
+目前在 Windows x64 上用 Visual Studio 2026（MSVC v145）测试通过，显卡驱动需支持 OpenGL 4.5。
 
 在仓库根目录运行 [build.bat](build.bat) 生成工程，再用 Visual Studio 打开 `ACFT.sln`，选择 `Release | x64` 编译 `Sandbox`。然后进入可执行文件所在目录运行：
 
