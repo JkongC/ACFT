@@ -1,8 +1,8 @@
 # ACFT 架构与运行事实
 
-> 类型：常驻 · 事实 ｜ 最近核对：`render_dev` @ `c5301e8`，2026-12-20（Asia/Shanghai）
-> 范围：Windows + MSVC v145 + C++23 命名模块，默认 `ACFT_RENDER_THREAD`（Render-only）路径。问题状态见 [issues.md](issues.md)，证据见[审阅快照](reviews/2026-12-19.md)、[2026-12-19 后续执行](reviews/2026-12-19-followup.md)、[鼠标复验补记](reviews/2026-12-19-mouse.md)、[2026-12-20 渲染健壮性执行](reviews/2026-12-20-render-robustness.md)、[事件信息与输入语义执行](reviews/2026-12-20-event-api.md)、[序列化与缓冲区安全执行](reviews/2026-12-20-serialization.md)与[验证收口执行](reviews/2026-12-20-verification.md)、[SER-02 修复执行](reviews/2026-12-20-ser-02.md)、[工具边界收口执行](reviews/2026-12-20-util-boundaries.md)、[EVT-01 执行](reviews/2026-12-20-evt-01.md)、[工具契约收尾执行](reviews/2026-12-20-utility-contracts.md)、[REN-08 执行](reviews/2026-12-20-ren-08-textures.md)、[REN-08 显示补验](reviews/2026-12-20-ren-08-visual.md)、[REN-06 执行](reviews/2026-12-20-ren-06-camera.md)、[RUN-06 执行](reviews/2026-12-20-run-06-frame-pacing.md)、[RUN-06 验证补口](reviews/2026-12-20-run-06-verification-closure.md)、[应用内坐标与指针语义执行](reviews/2026-12-20-application-coordinates.md)。
-> [返回文档入口](README.md) · [文档约定](conventions.md) · [问题与状态](issues.md) · [最近计划](plans/2026-12-20-application-coordinates.md)
+> 类型：常驻 · 事实 ｜ 最近核对：`render_dev` @ `f960749`，2026-12-20（Asia/Shanghai）
+> 范围：Windows + MSVC v145 + C++23 命名模块，默认 `ACFT_RENDER_THREAD`（Render-only）路径。问题状态见 [issues.md](issues.md)，证据见[审阅快照](reviews/2026-12-19.md)、[2026-12-19 后续执行](reviews/2026-12-19-followup.md)、[鼠标复验补记](reviews/2026-12-19-mouse.md)、[2026-12-20 渲染健壮性执行](reviews/2026-12-20-render-robustness.md)、[事件信息与输入语义执行](reviews/2026-12-20-event-api.md)、[序列化与缓冲区安全执行](reviews/2026-12-20-serialization.md)与[验证收口执行](reviews/2026-12-20-verification.md)、[SER-02 修复执行](reviews/2026-12-20-ser-02.md)、[工具边界收口执行](reviews/2026-12-20-util-boundaries.md)、[EVT-01 执行](reviews/2026-12-20-evt-01.md)、[工具契约收尾执行](reviews/2026-12-20-utility-contracts.md)、[REN-08 执行](reviews/2026-12-20-ren-08-textures.md)、[REN-08 显示补验](reviews/2026-12-20-ren-08-visual.md)、[REN-06 执行](reviews/2026-12-20-ren-06-camera.md)、[RUN-06 执行](reviews/2026-12-20-run-06-frame-pacing.md)、[RUN-06 验证补口](reviews/2026-12-20-run-06-verification-closure.md)、[应用内坐标与指针语义执行](reviews/2026-12-20-application-coordinates.md)、[GEN-04 执行](reviews/2026-12-20-gen-04-contracts.md)。
+> [返回文档入口](README.md) · [文档约定](conventions.md) · [问题与状态](issues.md) · [最近计划](plans/2026-12-20-gen-04-contracts.md)
 
 <a id="position"></a>
 ## 定位与支持边界
@@ -19,6 +19,8 @@
 - 实际构建（本机）：`MSBuild ACFT.sln /t:Rebuild /p:Configuration=Release|Debug /p:Platform=x64 /m`。产物为 `bin/<cfg>-windows-x86_64/ACFT/ACFT.lib` 与 `bin/<cfg>-windows-x86_64/Sandbox/Sandbox.exe`。
 - 运行资源按当前工作目录相对查找，通常以 `bin/<cfg>-windows-x86_64/Sandbox` 为 CWD。postbuild 复制 `lib/*.dll`、`resources/imgs`、`resources/shaders`（目录当前为空，basic shader 内嵌在代码中）；**不复制 `data/`**。需要 SavePos/LoadPos 的验证要先准备输出目录的 `data/pos_data.ado`。
 - 宏：`ACFT_ENABLE_LOG` 只在 Debug/Release；`ACFT_DEBUG` 只在 Debug。只有 `Config-Thread.ixx` 定义了 `ACFT_RENDER_THREAD`，没有定义 `ACFT_EVENT_THREAD`；因此默认 `IsRenderThreadUsed()==true`、`IsEventThreadUsed()==false`。
+- **日志与配置契约（GEN-04）**：Debug/Release 定义 `ACFT_ENABLE_LOG` 并写标准输出；Dist 有意不定义它（Sandbox 是 WindowedApp/无控制台），也没有文件日志。`ACFT_LOG_FATAL` 是 `[[noreturn]]`：有日志时记 `critical` 并 flush（记录器异常也捕获以保证退出），随后始终 `std::exit(EXIT_FAILURE)`；无日志或 logger 为空也退出 1。其它日志函数在 logger 为空时安全忽略，`Logger::Init` 用 `std::call_once` 幂等。GL 通道分为 `ACFT_GL_LOG_INFO` / `ACFT_GL_LOG_WARN` / `ACFT_GL_LOG_ERROR`。Config 的 7 个 setter 返回 bool：锁定前写入返回 true，锁定后返回 false、保持原值并（有日志时）记 warn；`LockConfig` 幂等；无消费者的 `SetTexturePath` / `GetTexturePath` 已删除。
+- **FPS 与 UUID（GEN-04）**：`FPSProfiler` 默认关闭，需在 `Engine::Start` 前调用 `Config::UseFPSProfiler(true)`；目前只在默认循环每次 `OnRender` 后调用 `RecordFrame`，有日志构建约每秒记 `Current FPS`（日志诊断，不是 HUD 或固定更新频率），Sandbox 默认不启用。UUID 是进程内非零随机标识，非 RFC 4122、非密码学随机；实现未变。
 
 <a id="threads"></a>
 ## 默认线程、启动与关闭
@@ -36,7 +38,7 @@
 |---|---|---|
 | 入口/线程 | [ACFT.cpp](../ACFT/src/ACFT.cpp)、[ACFT.ixx](../ACFT/src/ACFT.ixx)、[Config-Thread.ixx](../ACFT/src/Config/Config-Thread.ixx)、[Thread.ixx](../ACFT/src/Util/Thread.ixx) | `Engine::Start`、阶段信号量、默认启动/清理；线程管理器 |
 | 应用与层 | [Application.ixx](../ACFT/src/Application.ixx)、[Layer.ixx](../ACFT/src/Rendering/Layer.ixx)、[Layer.cpp](../ACFT/src/Rendering/Layer.cpp) | App 事件订阅、LayerStack 的更新/渲染/分发；订阅回调捕获裸指针 |
-| 配置/日志/计时 | [Config.ixx](../ACFT/src/Config/Config.ixx)、[Log.ixx](../ACFT/src/Log/Log.ixx)、[Timer.ixx](../ACFT/src/Util/Timer.ixx)、[FPSProfiler.ixx](../ACFT/src/Profiler/FPSProfiler.ixx) | 锁定配置、spdlog、计时与 FPS（Sandbox 不使用 FPS） |
+| 配置/日志/计时 | [Config.ixx](../ACFT/src/Config/Config.ixx)、[Log.ixx](../ACFT/src/Log/Log.ixx)、[Timer.ixx](../ACFT/src/Util/Timer.ixx)、[FPSProfiler.ixx](../ACFT/src/Profiler/FPSProfiler.ixx) | 配置 setter 返回值/锁、spdlog 与日志生命周期、计时与显式 opt-in FPS（Sandbox 默认关闭） |
 | 事件与输入 | [Event.ixx](../ACFT/src/Event/Event.ixx)、[Event.cpp](../ACFT/src/Event/Event.cpp)、[EventInfo.ixx](../ACFT/src/Event/EventInfo.ixx)、[Input.ixx](../ACFT/src/Controller/Input.ixx) | 事件类型/信息、订阅分发、键鼠枚举与查询 |
 | 渲染门面与 GL 后端 | [Renderer.ixx](../ACFT/src/Rendering/Renderer.ixx)、[Renderer.cpp](../ACFT/src/Rendering/Renderer.cpp)、[OpenGLRenderer.ixx](../ACFT/src/Rendering/GLImpls/OpenGLRenderer.ixx)、[OpenGLRenderer.cpp](../ACFT/src/Rendering/GLImpls/OpenGLRenderer.cpp) | 渲染接口、直接绘制、资源缓存；GL 缓冲与着色器包装 |
 | 窗口 | [Window.ixx](../ACFT/src/Rendering/Window.ixx)、[Window.cpp](../ACFT/src/Rendering/Window.cpp)、[OpenGLWindow.ixx](../ACFT/src/Rendering/GLImpls/OpenGLWindow.ixx)、[OpenGLWindow.cpp](../ACFT/src/Rendering/GLImpls/OpenGLWindow.cpp) | 窗口抽象、用户区域、GLFW 回调、缓存标准光标、透明度 |
@@ -109,3 +111,4 @@
 - 2026-12-20 RUN-06：`FixedStepAccumulator` 与默认主线程 60 Hz 固定步长（11 条新增 checks、4,177 总数；实窗 234 次 update 平均 16.663 ms、`time_step` 恒为 16.666666 ms；ASan Release、最终 clean Rebuild）见[RUN-06 执行快照](reviews/2026-12-20-run-06-frame-pacing.md#summary)。
 - 2026-12-20 RUN-06 验证补口：不改生产代码，补跑 ASan Debug（4,177 checks）与 Release `--scale=10` / `--scale=200`（40,177 / 800,177 checks），均 0 failure；复原后 clean Rebuild 与默认 Sandbox 回归通过，并保留 `sleep_for` 等待策略，见[验证补口执行快照](reviews/2026-12-20-run-06-verification-closure.md#summary)。
 - 2026-12-20 应用内坐标与指针语义：`ApplicationPosition` / `WindowPosToApplicationPos` / `GetCursorPos` / `MousePosInfo` 统一为应用内坐标，`SetCursorCaptured` / `IsCursorCaptured` 提供 GLFW 虚拟位置实现；6 条新 checks（4,183 总数）、Release / Debug / ASan Release、Release `--scale=10` / `200` 与 200% 实窗未捕获/捕获探针见[应用内坐标与指针语义执行快照](reviews/2026-12-20-application-coordinates.md#summary)。
+- 2026-12-20 GEN-04：`ACFT_LOG_FATAL` 变为不可返回（有日志 critical+flush，所有构建 exit 1），`Logger::Init` 幂等与非致命空 logger 安全、GL 日志分级、Config setter 返回 bool、FPS/UUID 口径收口；18 条新 checks（4,201 总数）、ASan Release、Release `--scale=10/200`、Release / Debug / Dist clean Rebuild 与默认/Dist 实窗回归见[GEN-04 执行快照](reviews/2026-12-20-gen-04-contracts.md#summary)。
